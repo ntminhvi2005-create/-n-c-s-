@@ -1,0 +1,9 @@
+# Bỏ qua môi trường ảo (Bắt buộc)
+venv/
+
+# Bỏ qua các file rác do Python tự sinh ra
+__pycache__/
+*.pyc
+
+# Bỏ qua file chứa mật khẩu, key bảo mật (nếu sau này có dùng)
+.env
