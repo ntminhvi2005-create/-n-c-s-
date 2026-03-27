@@ -1,20 +1,19 @@
 from django.shortcuts import render
 from .models import Product
-
+from django.shortcuts import redirect
+from django.contrib import messages
+from .forms import CustomUserCreationForm
 def home(request):
-    # Lấy toàn bộ sản phẩm từ Database
     products = Product.objects.all()
     
-    # Định tuyến mặc định là 'basic' nếu người dùng chưa đăng nhập
-    user_ui = 'basic'
+    # Logic xác định UI ưu việt hơn
     if request.user.is_authenticated:
         user_ui = request.user.ui_preference
+    else:
+        # Nếu là khách, lấy UI từ Session (mặc định là basic)
+        user_ui = request.session.get('user_ui', 'basic')
         
-    # Gói dữ liệu lại và gửi sang file HTML
-    context = {
-        'products': products,
-        'user_ui': user_ui
-    }
+    context = {'products': products, 'user_ui': user_ui}
     return render(request, 'core/home.html', context)
 import json
 from django.http import JsonResponse
@@ -71,3 +70,33 @@ def cart_detail(request):
             pass
             
     return render(request, 'core/cart.html', {'cart_items': cart_items, 'total_price': total_price})
+@csrf_exempt
+def update_ui_preference(request):
+    if request.method == 'POST':
+        data = json.loads(request.body)
+        ui_type = data.get('ui_type', 'basic')
+
+        if request.user.is_authenticated:
+            # Nếu đã có tài khoản, lưu vĩnh viễn vào Database
+            request.user.ui_preference = ui_type
+            request.user.save()
+        else:
+            # Nếu là khách lạ, lưu tạm vào Session
+            request.session['user_ui'] = ui_type
+            
+        return JsonResponse({'status': 'success'})
+    return JsonResponse({'status': 'error'}, status=400)
+
+# Hàm xử lý đăng ký (Thêm ở dưới cùng)
+def register(request):
+    if request.method == 'POST':
+        form = CustomUserCreationForm(request.POST)
+        if form.is_valid():
+            form.save() # Tự động tạo user và băm (hash) mật khẩu an toàn
+            # Chuyển hướng người dùng về trang đăng nhập sau khi tạo thành công
+            return redirect('login') 
+    else:
+        # Nếu mới ấn vào nút "Đăng ký", hiện form trống
+        form = CustomUserCreationForm()
+        
+    return render(request, 'registration/register.html', {'form': form})

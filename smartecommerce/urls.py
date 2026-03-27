@@ -20,6 +20,8 @@ from django.urls import path, include
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', include('core.urls')), 
-    # Thêm dòng này để xài toàn bộ API đăng nhập/đăng xuất của Django:
-    path('accounts/', include('django.contrib.auth.urls')), 
+    path('accounts/', include('django.contrib.auth.urls')),
+    
+    # Đường dẫn cho Google Login:
+    path('accounts/', include('allauth.urls')), 
 ]
