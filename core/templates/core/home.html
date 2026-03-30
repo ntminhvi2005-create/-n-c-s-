@@ -2,147 +2,117 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <title>Cửa hàng Công nghệ AI</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TechStore AI - Trang chủ</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <style>
+        body { background-color: #f0f2f5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        
+        /* Navbar đẹp hơn */
+        .navbar-custom { background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .navbar-brand { font-weight: 800; color: #0d6efd !important; font-size: 1.5rem; }
 
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+        /* Card sản phẩm hiệu ứng mượt */
+        .product-item-card {
+            border: none; border-radius: 1rem; transition: all 0.3s ease-in-out;
+            background: #fff; overflow: hidden; height: 100%; display: flex; flex-direction: column;
+        }
+        .product-item-card:hover { transform: translateY(-8px); box-shadow: 0 1rem 3rem rgba(0,0,0,0.1) !important; }
+        
+        /* Ảnh sản phẩm */
+        .product-img-container { height: 200px; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+        .product-img-container img { max-height: 100%; max-width: 100%; object-fit: contain; }
+
+        /* Giá tiền nổi bật */
+        .product-price { color: #dc3545; font-size: 1.2rem; font-weight: 700; }
+        
+        /* Nút bấm bo Pill */
+        .btn-pill { border-radius: 50rem; padding-left: 1.5rem; padding-right: 1.5rem; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-light navbar-custom sticky-top py-3">
     <div class="container">
         <a class="navbar-brand" href="{% url 'home' %}">TechStore AI</a>
-        
-        <div class="d-flex text-white align-items-center">
+        <div class="ms-auto d-flex align-items-center gap-2">
+            <a class="nav-link fw-semibold me-3" href="{% url 'cart_detail' %}">🛒 Giỏ hàng</a>
             {% if user.is_authenticated %}
-                <span class="me-3">Chào, <strong>{{ user.username }}</strong> ({{ user_ui }})</span>
-                
-                <a href="{% url 'cart_detail' %}" class="btn btn-sm btn-warning me-3">
-                    🛒 Giỏ hàng
-                </a>
-                
-                <form action="{% url 'logout' %}" method="post" class="m-0">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-sm btn-danger">Đăng xuất</button>
-                </form>
+                <span class="text-dark fw-bold me-2">Chào, {{ user.username }}</span>
+                <a class="btn btn-outline-danger btn-pill" href="/accounts/logout/">Đăng xuất</a>
             {% else %}
-                <span class="me-3">Chế độ: Khách (Basic)</span>
-                <a href="{% url 'login' %}" class="btn btn-sm btn-primary">Đăng nhập</a>
+                <a class="btn btn-outline-primary btn-pill" href="{% url 'login' %}">Đăng nhập</a>
+                <a class="btn btn-primary btn-pill" href="{% url 'register' %}">Đăng ký</a>
             {% endif %}
         </div>
     </div>
 </nav>
-
-<div class="container">
-    <h2 class="mb-4">Sản phẩm nổi bật</h2>
-    <div class="row">
+<div class="container mt-4">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm" role="alert">
+                <strong>Thành công!</strong> {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+</div>
+<div class="container my-5">
+    <h2 class="fw-bold mb-4 text-dark">Sản phẩm nổi bật</h2>
+    
+    <div class="row row-cols-1 row-cols-md-3 row-cols-lg-4 g-4">
         {% for product in products %}
-        <div class="col-md-4 mb-4">
-            <div class="card h-100 shadow-sm">
-                <div class="bg-secondary text-white text-center py-5">
-                    Hình ảnh {{ product.name }}
+        <div class="col">
+            <div class="card product-item-card shadow-sm p-3">
+                
+                <div class="product-img-container">
+                    {% if product.image %}
+                        <img src="{{ product.image.url }}" alt="{{ product.name }}">
+                    {% else %}
+                        <img src="https://via.placeholder.com/200x200?text=No+Image" alt="No image">
+                    {% endif %}
                 </div>
                 
-                <div class="card-body d-flex flex-column">
-                    <h5>
+                <div class="card-body p-2 d-flex flex-column mt-auto">
+                    <h5 class="card-title fw-semibold text-truncate mb-2">
                         <a href="{% url 'product_detail' product.id %}" class="text-dark text-decoration-none">
                             {{ product.name }}
                         </a>
                     </h5>
-                    <h4 class="text-danger mb-3">{{ product.price }} đ</h4>
                     
-                    {% if user_ui == 'advanced' %}
-                        <span class="badge bg-dark mb-2">Chế độ Chuyên gia</span>
-                        <ul class="list-group list-group-flush mb-3" style="font-size: 0.9em;">
-                            <li class="list-group-item px-0"><strong>Thông số:</strong> {{ product.specs_json }}</li>
-                        </ul>
-                        <div class="mt-auto d-flex gap-2">
-                            <button class="btn btn-outline-dark w-50">So sánh</button>
-                            <button class="btn btn-dark w-50" onclick="trackAction({{ product.id }}, 'add_to_cart')">Mua ngay</button>
-                        </div>
-                    {% else %}
-                        <span class="badge bg-success mb-2">Dễ sử dụng</span>
-                        <p class="card-text text-muted mb-4">{{ product.basic_desc }}</p>
-                        <button class="btn btn-success btn-lg mt-auto w-100" onclick="trackAction({{ product.id }}, 'add_to_cart')">Thêm vào giỏ hàng</button>
-                    {% endif %}
+                    <p class="product-price mb-3">{{ product.price }} VNĐ</p>
+                    
+                    <form action="{% url 'add_to_cart' product.id %}" method="post" class="mt-auto">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-primary w-100 btn-pill fw-bold">
+                            Thêm vào giỏ
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>
+        {% empty %}
+        <div class="col-12 text-center py-5 text-muted">Chưa có sản phẩm nào.</div>
         {% endfor %}
     </div>
 </div>
 <script>
-    function trackAction(productId, actionType) {
-        // Gửi request ngầm lên Backend bằng Fetch API
-        fetch('/api/track/', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                'product_id': productId,
-                'action_type': actionType
-            })
-        })
-        .then(response => response.json())
-        .then(data => {
-            console.log("Tracking log:", data);
-            // Ở đây em có thể thêm code hiển thị popup "Đã thêm vào giỏ hàng"
-            alert("Đã thêm sản phẩm vào giỏ!");
-        })
-        .catch((error) => {
-            console.error('Error:', error);
-        });
-    }
-</script>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<div class="modal fade" id="onboardingModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content shadow-lg border-0">
-      <div class="modal-header bg-primary text-white text-center d-block">
-        <h5 class="modal-title fs-4">Chào mừng bạn! 👋</h5>
-      </div>
-      <div class="modal-body text-center p-4">
-        <p class="mb-4">Bạn muốn trải nghiệm cửa hàng theo phong cách nào?</p>
-        <div class="d-grid gap-3">
-            <button onclick="saveUIPreference('basic')" class="btn btn-success btn-lg">
-                Cơ bản & Dễ hiểu (Ưu tiên dễ mua)
-            </button>
-            <button onclick="saveUIPreference('advanced')" class="btn btn-dark btn-lg">
-                Chuyên gia công nghệ (Xem thông số kỹ thuật)
-            </button>
-        </div>
-      </div>
-      <div class="modal-footer justify-content-center border-0">
-          <button onclick="saveUIPreference('basic')" class="btn btn-link text-muted">Bỏ qua, cứ để mặc định</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-
-<script>
+    // Đợi cho toàn bộ trang web load xong
     document.addEventListener("DOMContentLoaded", function() {
-        // Kiểm tra biến 'has_seen_popup' trong bộ nhớ trình duyệt
-        if (!localStorage.getItem('has_seen_popup')) {
-            // Nếu chưa thấy, gọi Popup ra
-            var myModal = new bootstrap.Modal(document.getElementById('onboardingModal'));
-            myModal.show();
-        }
+        // Đặt đồng hồ đếm ngược 1000 mili-giây (1 giây)
+        setTimeout(function() {
+            // Tìm tất cả các bảng thông báo trên màn hình
+            let alertElements = document.querySelectorAll('.alert');
+            
+            alertElements.forEach(function(alertNode) {
+                // Sử dụng lệnh tắt mượt mà (fade out) của Bootstrap 5
+                let alert = bootstrap.Alert.getOrCreateInstance(alertNode);
+                alert.close();
+            });
+        }, 1000); // Mẹo: Nếu em thấy 1 giây trôi qua hơi nhanh không kịp đọc, em có thể sửa số 1000 này thành 2000 (2 giây) nhé.
     });
-
-    function saveUIPreference(uiType) {
-        // Gửi ngầm lựa chọn về Backend
-        fetch('/api/update-ui/', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({'ui_type': uiType})
-        }).then(() => {
-            // Đánh dấu là đã xem để lần sau không hiện nữa
-            localStorage.setItem('has_seen_popup', 'true');
-            // Tải lại trang để áp dụng giao diện ngay lập tức
-            location.reload();
-        });
-    }
 </script>
 </body>
 </html>

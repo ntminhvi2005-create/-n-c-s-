@@ -10,6 +10,7 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from .models import Product, UserInteraction
 from django.shortcuts import render, redirect, get_object_or_404
+from django.shortcuts import redirect, get_object_or_404
 def home(request):
     products = Product.objects.all()
     
@@ -147,3 +148,46 @@ def product_detail(request, product_id):
         )
         
     return render(request, 'core/product_detail.html', {'product': product})
+def add_to_cart(request, product_id):
+    if request.method == 'POST':
+        product = get_object_or_404(Product, id=product_id)
+        
+        cart = request.session.get('cart', {})
+        product_id_str = str(product_id)
+        
+        if product_id_str in cart:
+            cart[product_id_str] += 1
+        else:
+            cart[product_id_str] = 1
+            
+        request.session['cart'] = cart
+        request.session.modified = True
+        
+        if request.user.is_authenticated:
+            UserInteraction.objects.create(
+                user=request.user,
+                product=product,
+                action_type='add_to_cart',
+                weight=3
+            )
+        messages.success(request, f'Đã thêm "{product.name}" vào giỏ hàng thành công!')
+            
+    return redirect('home')
+def remove_from_cart(request, product_id):
+    if request.method == 'POST':
+        # Lấy giỏ hàng hiện tại từ Session
+        cart = request.session.get('cart', {})
+        product_id_str = str(product_id)
+        
+        # Nếu sản phẩm có trong giỏ, tiến hành xóa
+        if product_id_str in cart:
+            del cart[product_id_str]
+            # Cập nhật lại Session
+            request.session['cart'] = cart
+            request.session.modified = True
+            
+            # Báo cáo thành công (sẽ hiển thị bằng thanh thông báo xanh lúc nãy)
+            messages.success(request, 'Đã bỏ sản phẩm khỏi giỏ hàng.')
+            
+    # Xóa xong thì load lại trang Giỏ hàng
+    return redirect('cart_detail')
