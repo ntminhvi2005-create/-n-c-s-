@@ -4,9 +4,11 @@
     <meta charset="UTF-8">
     <title>{{ product.name }} - Chi tiết - TechStore AI</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <style>
         body { background-color: #f0f2f5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         .navbar-custom { background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .navbar-brand { font-weight: 800; color: #0d6efd !important; font-size: 1.5rem; }
         .detail-card { border: none; border-radius: 1.5rem; background: #fff; box-shadow: 0 1rem 3rem rgba(0,0,0,0.05); overflow: hidden; }
         .product-detail-price { color: #dc3545; font-size: 2.5rem; font-weight: 800; letter-spacing: -1px; }
         .btn-pill { border-radius: 50rem; padding-left: 2rem; padding-right: 2rem; }
@@ -15,11 +17,60 @@
 <body>
 
 <nav class="navbar navbar-expand-lg navbar-light navbar-custom sticky-top py-3">
-    <div class="container">
-        <a class="navbar-brand fw-bold text-primary" href="{% url 'home' %}">TechStore AI</a>
-        <a href="{% url 'cart_detail' %}" class="btn btn-warning btn-pill fw-bold">🛒 Giỏ hàng</a>
+    <div class="container d-flex align-items-center justify-content-between">
+        
+        <a class="navbar-brand fw-bold text-primary mb-0" href="{% url 'home' %}">TechStore AI</a>
+        
+        <form class="d-flex mx-4 flex-grow-1" style="max-width: 500px;" method="GET" action="{% url 'home' %}">
+            <input class="form-control rounded-pill bg-light border-0 px-4 me-2" type="search" name="q" value="" placeholder="Bạn muốn tìm gì?">
+            <button type="submit" class="btn btn-primary rounded-pill fw-bold px-4">Tìm</button>
+        </form>
+
+        <div class="d-flex align-items-center gap-3 text-nowrap">
+            
+            <div class="form-check form-switch d-flex align-items-center me-2 mt-1" title="Bật/Tắt Giao diện Nâng cao">
+                <input class="form-check-input fs-5" type="checkbox" role="switch" id="uiToggleSwitch" style="cursor: pointer;"
+                       {% if ui_mode == 'advanced' %}checked{% endif %}>
+                <label class="form-check-label fw-bold ms-2 text-secondary" for="uiToggleSwitch" style="cursor: pointer;">
+                    Giao diện Pro
+                </label>
+            </div>
+
+            <a class="nav-link fw-semibold d-flex align-items-center" href="{% url 'cart_detail' %}">
+                <span class="fs-5 me-1">🛒</span> Giỏ hàng
+            </a>
+            
+            {% if user.is_authenticated %}
+                <a class="nav-link fw-semibold text-secondary d-flex align-items-center" href="{% url 'profile' %}">
+                    <span class="fs-5 me-1">📦</span> Đơn hàng
+                </a>
+                
+                <span class="text-dark fw-bold d-inline-block text-truncate align-middle" style="max-width: 150px;" title="{{ user.username }}">
+                    Chào, {{ user.username }}
+                </span>
+                
+                <form method="post" action="{% url 'account_logout' %}" class="d-inline m-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-pill fw-bold">Đăng xuất</button>
+                </form>
+            {% else %}
+                <a class="btn btn-outline-primary btn-pill fw-bold" href="{% url 'login' %}">Đăng nhập</a>
+                <a class="btn btn-primary btn-pill fw-bold" href="{% url 'register' %}">Đăng ký</a>
+            {% endif %}
+        </div>
     </div>
 </nav>
+
+<div class="container mt-4">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm" role="alert">
+                <strong>Thông báo:</strong> {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+</div>
 
 <div class="container my-5">
     <div class="card detail-card p-5">
@@ -37,11 +88,19 @@
                 <h1 class="fw-bold mb-3 text-dark">{{ product.name }}</h1>
                 <h2 class="product-detail-price mb-4">{{ product.price }} VNĐ</h2>
                 
-                <hr class="my-4 opacity-50">
+                <div class="text-secondary lh-lg mb-4 fs-5">
+                    {% if ui_mode == 'advanced' %}
+                        <h5 class="fw-bold text-dark">Thông số kỹ thuật chi tiết:</h5>
+                        <div class="bg-light p-3 rounded text-dark fs-6 font-monospace">
+                            {{ product.specs_json }}
+                        </div>
+                    {% else %}
+                        <h5 class="fw-bold text-dark">Đặc điểm nổi bật:</h5>
+                        {{ product.basic_desc|linebreaks }}
+                    {% endif %}
+                </div>
                 
-                <p class="text-secondary lh-lg mb-4 fs-5">
-                    {{ product.description|default:"Đang cập nhật mô tả..." }}
-                </p>
+                <hr class="my-4 opacity-50">
                 
                 <form action="{% url 'add_to_cart' product.id %}" method="post">
                     {% csrf_token %}
@@ -54,6 +113,42 @@
         </div>
     </div>
 </div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        // Tắt thông báo sau 1 giây
+        setTimeout(function() {
+            let alertElements = document.querySelectorAll('.alert');
+            alertElements.forEach(function(alertNode) {
+                let alert = bootstrap.Alert.getOrCreateInstance(alertNode);
+                alert.close();
+            });
+        }, 1000); 
+
+        // Xử lý khi bấm nút "Giao diện Pro"
+        const uiSwitch = document.getElementById('uiToggleSwitch');
+        if(uiSwitch) {
+            uiSwitch.addEventListener('change', function() {
+                const mode = this.checked ? 'advanced' : 'basic';
+                
+                fetch('/api/update-ui/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    },
+                    body: JSON.stringify({ 'ui_preference': mode })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if(data.status === 'success') {
+                        window.location.reload(); // Bắt buộc tải lại trang để đổi chữ
+                    }
+                });
+            });
+        }
+    });
+</script>
 
 </body>
 </html>

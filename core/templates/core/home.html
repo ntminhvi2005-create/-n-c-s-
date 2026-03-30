@@ -35,38 +35,78 @@
 <body>
 
 <nav class="navbar navbar-expand-lg navbar-light navbar-custom sticky-top py-3">
-    <div class="container">
-        <a class="navbar-brand" href="{% url 'home' %}">TechStore AI</a>
-        <div class="ms-auto d-flex align-items-center gap-2">
-            <a class="nav-link fw-semibold me-3" href="{% url 'cart_detail' %}">🛒 Giỏ hàng</a>
+    <div class="container d-flex align-items-center justify-content-between">
+        
+        <a class="navbar-brand fw-bold text-primary mb-0" href="{% url 'home' %}">TechStore AI</a>
+        
+        <form class="d-flex mx-4 flex-grow-1" style="max-width: 500px;" method="GET" action="{% url 'home' %}">
+            <input class="form-control rounded-pill bg-light border-0 px-4 me-2" type="search" name="q" value="{{ search_query|default:'' }}" placeholder="Bạn muốn tìm gì?">
+            <button type="submit" class="btn btn-primary rounded-pill fw-bold px-4">Tìm</button>
+        </form>
+
+        <div class="d-flex align-items-center gap-3 text-nowrap">
+            
+            <div class="form-check form-switch d-flex align-items-center me-2 mt-1" title="Bật/Tắt Giao diện Nâng cao">
+                <input class="form-check-input fs-5" type="checkbox" role="switch" id="uiToggleSwitch" style="cursor: pointer;"
+                    {% if ui_mode == 'advanced' %}checked{% endif %}>
+                <label class="form-check-label fw-bold ms-2 text-secondary" for="uiToggleSwitch" style="cursor: pointer;">
+                    Giao diện Pro
+                </label>
+            </div>
+
+            <a class="nav-link fw-semibold d-flex align-items-center" href="{% url 'cart_detail' %}">
+                <span class="fs-5 me-1">🛒</span> Giỏ hàng
+            </a>
+            
             {% if user.is_authenticated %}
-                <span class="text-dark fw-bold me-2">Chào, {{ user.username }}</span>
-                <a class="btn btn-outline-danger btn-pill" href="/accounts/logout/">Đăng xuất</a>
+                <a class="nav-link fw-semibold text-secondary d-flex align-items-center" href="{% url 'profile' %}">
+                    <span class="fs-5 me-1">📦</span> Đơn hàng
+                </a>
+                
+                <span class="text-dark fw-bold d-inline-block text-truncate align-middle" style="max-width: 150px;" title="{{ user.username }}">
+                    Chào, {{ user.username }}
+                </span>
+                
+                <form method="post" action="{% url 'account_logout' %}" class="d-inline m-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-pill fw-bold">Đăng xuất</button>
+                </form>
             {% else %}
-                <a class="btn btn-outline-primary btn-pill" href="{% url 'login' %}">Đăng nhập</a>
-                <a class="btn btn-primary btn-pill" href="{% url 'register' %}">Đăng ký</a>
+                <a class="btn btn-outline-primary btn-pill fw-bold" href="{% url 'login' %}">Đăng nhập</a>
+                <a class="btn btn-primary btn-pill fw-bold" href="{% url 'register' %}">Đăng ký</a>
             {% endif %}
         </div>
+
     </div>
 </nav>
+
 <div class="container mt-4">
     {% if messages %}
         {% for message in messages %}
             <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm" role="alert">
-                <strong>Thành công!</strong> {{ message }}
+                <strong>Thông báo:</strong> {{ message }}
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
         {% endfor %}
     {% endif %}
 </div>
+
 <div class="container my-5">
     <h2 class="fw-bold mb-4 text-dark">Sản phẩm nổi bật</h2>
+    <div class="d-flex gap-2 mb-4 overflow-auto pb-2">
+    <a href="{% url 'home' %}" class="btn {% if not current_cat %}btn-primary{% else %}btn-outline-primary{% endif %} rounded-pill px-4">Tất cả</a>
+    {% for cat in categories %}
+        <a href="{% url 'home' %}?category={{ cat.id }}" 
+           class="btn {% if current_cat == cat.id|stringformat:"s" %}btn-primary{% else %}btn-outline-primary{% endif %} rounded-pill px-4">
+           {{ cat.name }}
+        </a>
+    {% endfor %}
+    </div>
     
     <div class="row row-cols-1 row-cols-md-3 row-cols-lg-4 g-4">
         {% for product in products %}
         <div class="col">
             <div class="card product-item-card shadow-sm p-3">
-                
                 <div class="product-img-container">
                     {% if product.image %}
                         <img src="{{ product.image.url }}" alt="{{ product.name }}">
@@ -83,7 +123,13 @@
                     </h5>
                     
                     <p class="product-price mb-3">{{ product.price }} VNĐ</p>
-                    
+                    <div class="mb-3 text-secondary" style="font-size: 0.9rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;" title="Xem chi tiết để đọc đầy đủ">
+                        {% if ui_mode == 'advanced' %}
+                            <strong>Thông số:</strong> {{ product.specs_json }}
+                        {% else %}
+                            {{ product.basic_desc }}
+                        {% endif %}
+                    </div>
                     <form action="{% url 'add_to_cart' product.id %}" method="post" class="mt-auto">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-primary w-100 btn-pill fw-bold">
@@ -98,20 +144,40 @@
         {% endfor %}
     </div>
 </div>
+
 <script>
-    // Đợi cho toàn bộ trang web load xong
     document.addEventListener("DOMContentLoaded", function() {
-        // Đặt đồng hồ đếm ngược 1000 mili-giây (1 giây)
+        // 1. Script ẩn thông báo sau 1 giây
         setTimeout(function() {
-            // Tìm tất cả các bảng thông báo trên màn hình
             let alertElements = document.querySelectorAll('.alert');
-            
             alertElements.forEach(function(alertNode) {
-                // Sử dụng lệnh tắt mượt mà (fade out) của Bootstrap 5
                 let alert = bootstrap.Alert.getOrCreateInstance(alertNode);
                 alert.close();
             });
-        }, 1000); // Mẹo: Nếu em thấy 1 giây trôi qua hơi nhanh không kịp đọc, em có thể sửa số 1000 này thành 2000 (2 giây) nhé.
+        }, 1000); 
+
+        // 2. SCRIPT XỬ LÝ CÔNG TẮC GIAO DIỆN MỚI THÊM
+        const uiSwitch = document.getElementById('uiToggleSwitch');
+        if(uiSwitch) {
+            uiSwitch.addEventListener('change', function() {
+                const mode = this.checked ? 'advanced' : 'basic';
+                
+                fetch('/api/update-ui/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    },
+                    body: JSON.stringify({ 'ui_preference': mode })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if(data.status === 'success') {
+                        window.location.reload(); // Tải lại trang để áp dụng
+                    }
+                });
+            });
+        }
     });
 </script>
 </body>

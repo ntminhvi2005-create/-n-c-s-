@@ -1,29 +1,41 @@
-from django.shortcuts import render
 from .models import Product
-from django.shortcuts import redirect
 from django.contrib import messages
 from .forms import CustomUserCreationForm
 from django.contrib.auth.decorators import login_required
-from django.contrib import messages
 import json
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from .models import Product, UserInteraction
 from django.shortcuts import render, redirect, get_object_or_404
-from django.shortcuts import redirect, get_object_or_404
+from django.db.models import Q
+from .models import Product, UserInteraction, Category, Order, OrderItem
 def home(request):
     products = Product.objects.all()
+    categories = Category.objects.all()
     
-    # Logic xác định UI ưu việt hơn
-    if request.user.is_authenticated:
-        user_ui = request.user.ui_preference
-    else:
-        # Nếu là khách, lấy UI từ Session (mặc định là basic)
-        user_ui = request.session.get('user_ui', 'basic')
+    # 1. Xử lý Tìm kiếm và Lọc
+    query = request.GET.get('q')
+    if query:
+        products = products.filter(name__icontains=query)
         
-    context = {'products': products, 'user_ui': user_ui}
-    return render(request, 'core/home.html', context)
+    cat_id = request.GET.get('category')
+    if cat_id:
+        products = products.filter(category_id=cat_id)
 
+    # 2. XÁC ĐỊNH CHÍNH XÁC CHẾ ĐỘ GIAO DIỆN
+    # Nếu đã đăng nhập -> Lấy từ Database của User. Nếu chưa -> Lấy từ Session
+    if request.user.is_authenticated:
+        ui_mode = request.user.ui_preference
+    else:
+        ui_mode = request.session.get('ui_preference', 'basic')
+        
+    return render(request, 'core/home.html', {
+        'products': products, 
+        'categories': categories,
+        'current_cat': cat_id,
+        'search_query': query,
+        'ui_mode': ui_mode  # <-- TRUYỀN BIẾN NÀY RA HTML
+    })
 # Tạm tắt bảo mật CSRF cho API này để em dễ test qua JavaScript trong giai đoạn phát triển
 @csrf_exempt
 def track_interaction(request):
@@ -77,19 +89,23 @@ def cart_detail(request):
 @csrf_exempt
 def update_ui_preference(request):
     if request.method == 'POST':
-        data = json.loads(request.body)
-        ui_type = data.get('ui_type', 'basic')
-
-        if request.user.is_authenticated:
-            # Nếu đã có tài khoản, lưu vĩnh viễn vào Database
-            request.user.ui_preference = ui_type
-            request.user.save()
-        else:
-            # Nếu là khách lạ, lưu tạm vào Session
-            request.session['user_ui'] = ui_type
+        try:
+            data = json.loads(request.body)
+            new_mode = data.get('ui_preference', 'basic')
             
-        return JsonResponse({'status': 'success'})
-    return JsonResponse({'status': 'error'}, status=400)
+            # Nếu đã đăng nhập: Lưu vĩnh viễn vào Database
+            if request.user.is_authenticated:
+                request.user.ui_preference = new_mode
+                request.user.save()
+            # Nếu khách vãng lai: Lưu tạm vào Session
+            else:
+                request.session['ui_preference'] = new_mode
+                request.session.modified = True
+                
+            return JsonResponse({'status': 'success', 'mode': new_mode})
+        except Exception as e:
+            return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+    return JsonResponse({'status': 'invalid request'}, status=400)
 
 # Hàm xử lý đăng ký (Thêm ở dưới cùng)
 def register(request):
@@ -107,47 +123,62 @@ def register(request):
 @login_required(login_url='/accounts/login/')
 def checkout(request):
     cart = request.session.get('cart', {})
-    
-    # Nếu giỏ hàng trống thì không cho thanh toán
     if not cart:
         return redirect('home')
 
-    # Duyệt qua từng món trong giỏ để ghi nhận dữ liệu cho AI
-    for product_id, quantity in cart.items():
+    # Tạo một đơn hàng mới
+    order = Order.objects.create(user=request.user, total_price=0)
+    total = 0
+
+    for product_id_str, quantity in cart.items():
         try:
-            product = Product.objects.get(id=product_id)
+            product = Product.objects.get(id=int(product_id_str))
             
-            # TẠO DỮ LIỆU ĐIỂM 5 (PURCHASE) CHO MACHINE LEARNING
+            # Ghi nhận điểm 5 cho AI
             UserInteraction.objects.create(
-                user=request.user,
-                product=product,
-                action_type='purchase',
-                weight=5
+                user=request.user, product=product, action_type='purchase', weight=5
             )
+            
+            # Lưu chi tiết món hàng vào Lịch sử đơn hàng
+            OrderItem.objects.create(
+                order=order, product=product, quantity=quantity, price=product.price
+            )
+            total += product.price * quantity
         except Product.DoesNotExist:
             continue
 
-    # Xóa sạch giỏ hàng sau khi chốt đơn xong
+    # Chốt tổng tiền và xóa giỏ
+    order.total_price = total
+    order.save()
     request.session['cart'] = {}
     request.session.modified = True
-
-    # Chuyển hướng đến trang báo thành công
-    return render(request, 'core/checkout_success.html')
+    
+    messages.success(request, '🎉 Đặt hàng thành công! Xem lại trong Lịch sử đơn hàng.')
+    return redirect('profile')
 def product_detail(request, product_id):
-    # Tìm sản phẩm theo ID, nếu không thấy sẽ báo lỗi 404
+    # Lấy sản phẩm từ Database dựa vào ID trên thanh URL
     product = get_object_or_404(Product, id=product_id)
     
-    # GHI NHẬN HÀNH VI CHO MACHINE LEARNING
-    # Chỉ ghi nhận nếu khách đã đăng nhập
+    # Xác định giao diện (Advanced hay Basic)
+    if request.user.is_authenticated:
+        ui_mode = request.user.ui_preference
+    else:
+        ui_mode = request.session.get('ui_preference', 'basic')
+        
+    # Ghi nhận hành vi "Xem sản phẩm" cho AI
     if request.user.is_authenticated:
         UserInteraction.objects.create(
             user=request.user,
             product=product,
             action_type='view',
-            weight=1  # Xem sản phẩm được tính 1 điểm
+            weight=1
         )
         
-    return render(request, 'core/product_detail.html', {'product': product})
+    # TRUYỀN RA NGOÀI HTML: Phải có chữ 'product': product ở đây thì HTML mới lấy được ID
+    return render(request, 'core/product_detail.html', {
+        'product': product,
+        'ui_mode': ui_mode
+    })
 def add_to_cart(request, product_id):
     if request.method == 'POST':
         product = get_object_or_404(Product, id=product_id)
@@ -191,3 +222,8 @@ def remove_from_cart(request, product_id):
             
     # Xóa xong thì load lại trang Giỏ hàng
     return redirect('cart_detail')
+@login_required(login_url='/accounts/login/')
+def profile(request):
+    # Lấy các đơn hàng của user đang đăng nhập, sắp xếp mới nhất lên đầu
+    orders = Order.objects.filter(user=request.user).order_by('-created_at')
+    return render(request, 'core/profile.html', {'orders': orders})

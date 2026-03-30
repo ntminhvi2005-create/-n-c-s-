@@ -1,10 +1,5 @@
-# --- Lõi hệ thống Web ---
 Django>=4.2.0
-
-# --- Hệ thống Xác thực & Đăng nhập Google ---
 django-allauth>=0.58.2
 PyJWT>=2.8.0
 cryptography>=41.0.3
-
-# --- Thuật toán Machine Learning (Chuẩn bị cài) ---
 scikit-surprise>=1.1.3
