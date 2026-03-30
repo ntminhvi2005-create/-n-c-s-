@@ -6,7 +6,7 @@ urlpatterns = [
     path('api/track/', views.track_interaction, name='track_interaction'),
     path('cart/', views.cart_detail, name='cart_detail'),
     path('api/update-ui/', views.update_ui_preference, name='update_ui'), 
-    
-    # Thêm đường dẫn trang đăng ký:
     path('register/', views.register, name='register'),
+    path('checkout/', views.checkout, name='checkout'),
+    path('product/<int:product_id>/', views.product_detail, name='product_detail'),
 ]

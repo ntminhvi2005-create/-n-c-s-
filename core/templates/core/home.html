@@ -42,7 +42,11 @@
                 </div>
                 
                 <div class="card-body d-flex flex-column">
-                    <h5 class="card-title">{{ product.name }}</h5>
+                    <h5>
+                        <a href="{% url 'product_detail' product.id %}" class="text-dark text-decoration-none">
+                            {{ product.name }}
+                        </a>
+                    </h5>
                     <h4 class="text-danger mb-3">{{ product.price }} đ</h4>
                     
                     {% if user_ui == 'advanced' %}

@@ -33,7 +33,7 @@
         
         <div class="d-flex justify-content-end align-items-center mt-3">
             <h4 class="me-4">Tổng cộng: <span class="text-danger">{{ total_price }} đ</span></h4>
-            <button class="btn btn-success btn-lg">Tiến hành Thanh toán</button>
+            <a href="{% url 'checkout' %}" class="btn btn-success btn-lg">Tiến hành Thanh toán</a>
         </div>
     {% else %}
         <div class="alert alert-info">Giỏ hàng của bạn đang trống.</div>

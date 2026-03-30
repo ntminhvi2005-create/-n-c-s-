@@ -3,6 +3,13 @@ from .models import Product
 from django.shortcuts import redirect
 from django.contrib import messages
 from .forms import CustomUserCreationForm
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+import json
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from .models import Product, UserInteraction
+from django.shortcuts import render, redirect, get_object_or_404
 def home(request):
     products = Product.objects.all()
     
@@ -15,10 +22,6 @@ def home(request):
         
     context = {'products': products, 'user_ui': user_ui}
     return render(request, 'core/home.html', context)
-import json
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from .models import Product, UserInteraction
 
 # Tạm tắt bảo mật CSRF cho API này để em dễ test qua JavaScript trong giai đoạn phát triển
 @csrf_exempt
@@ -100,3 +103,47 @@ def register(request):
         form = CustomUserCreationForm()
         
     return render(request, 'registration/register.html', {'form': form})
+@login_required(login_url='/accounts/login/')
+def checkout(request):
+    cart = request.session.get('cart', {})
+    
+    # Nếu giỏ hàng trống thì không cho thanh toán
+    if not cart:
+        return redirect('home')
+
+    # Duyệt qua từng món trong giỏ để ghi nhận dữ liệu cho AI
+    for product_id, quantity in cart.items():
+        try:
+            product = Product.objects.get(id=product_id)
+            
+            # TẠO DỮ LIỆU ĐIỂM 5 (PURCHASE) CHO MACHINE LEARNING
+            UserInteraction.objects.create(
+                user=request.user,
+                product=product,
+                action_type='purchase',
+                weight=5
+            )
+        except Product.DoesNotExist:
+            continue
+
+    # Xóa sạch giỏ hàng sau khi chốt đơn xong
+    request.session['cart'] = {}
+    request.session.modified = True
+
+    # Chuyển hướng đến trang báo thành công
+    return render(request, 'core/checkout_success.html')
+def product_detail(request, product_id):
+    # Tìm sản phẩm theo ID, nếu không thấy sẽ báo lỗi 404
+    product = get_object_or_404(Product, id=product_id)
+    
+    # GHI NHẬN HÀNH VI CHO MACHINE LEARNING
+    # Chỉ ghi nhận nếu khách đã đăng nhập
+    if request.user.is_authenticated:
+        UserInteraction.objects.create(
+            user=request.user,
+            product=product,
+            action_type='view',
+            weight=1  # Xem sản phẩm được tính 1 điểm
+        )
+        
+    return render(request, 'core/product_detail.html', {'product': product})
