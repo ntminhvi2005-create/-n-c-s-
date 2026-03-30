@@ -10,29 +10,28 @@
     <style>
         body { background-color: #f0f2f5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         
-        /* Navbar đẹp hơn */
+        /* Navbar */
         .navbar-custom { background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
         .navbar-brand { font-weight: 800; color: #0d6efd !important; font-size: 1.5rem; }
 
-        /* Card sản phẩm hiệu ứng mượt */
+        /* Card sản phẩm */
         .product-item-card {
             border: none; border-radius: 1rem; transition: all 0.3s ease-in-out;
             background: #fff; overflow: hidden; height: 100%; display: flex; flex-direction: column;
         }
         .product-item-card:hover { transform: translateY(-8px); box-shadow: 0 1rem 3rem rgba(0,0,0,0.1) !important; }
         
-        /* Ảnh sản phẩm */
         .product-img-container { height: 200px; display: flex; align-items: center; justify-content: center; padding: 1rem; }
         .product-img-container img { max-height: 100%; max-width: 100%; object-fit: contain; }
-
-        /* Giá tiền nổi bật */
         .product-price { color: #dc3545; font-size: 1.2rem; font-weight: 700; }
-        
-        /* Nút bấm bo Pill */
         .btn-pill { border-radius: 50rem; padding-left: 1.5rem; padding-right: 1.5rem; }
+        
+        /* Hiệu ứng Footer */
+        .hover-primary { transition: color 0.2s ease-in-out; }
+        .hover-primary:hover { color: #0d6efd !important; }
     </style>
 </head>
-<body>
+<body class="d-flex flex-column min-vh-100">
 
 <nav class="navbar navbar-expand-lg navbar-light navbar-custom sticky-top py-3">
     <div class="container d-flex align-items-center justify-content-between">
@@ -45,10 +44,9 @@
         </form>
 
         <div class="d-flex align-items-center gap-3 text-nowrap">
-            
             <div class="form-check form-switch d-flex align-items-center me-2 mt-1" title="Bật/Tắt Giao diện Nâng cao">
                 <input class="form-check-input fs-5" type="checkbox" role="switch" id="uiToggleSwitch" style="cursor: pointer;"
-                    {% if ui_mode == 'advanced' %}checked{% endif %}>
+                       {% if ui_mode == 'advanced' %}checked{% endif %}>
                 <label class="form-check-label fw-bold ms-2 text-secondary" for="uiToggleSwitch" style="cursor: pointer;">
                     Giao diện Pro
                 </label>
@@ -62,11 +60,9 @@
                 <a class="nav-link fw-semibold text-secondary d-flex align-items-center" href="{% url 'profile' %}">
                     <span class="fs-5 me-1">📦</span> Đơn hàng
                 </a>
-                
                 <span class="text-dark fw-bold d-inline-block text-truncate align-middle" style="max-width: 150px;" title="{{ user.username }}">
                     Chào, {{ user.username }}
                 </span>
-                
                 <form method="post" action="{% url 'account_logout' %}" class="d-inline m-0">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-outline-danger btn-pill fw-bold">Đăng xuất</button>
@@ -76,7 +72,6 @@
                 <a class="btn btn-primary btn-pill fw-bold" href="{% url 'register' %}">Đăng ký</a>
             {% endif %}
         </div>
-
     </div>
 </nav>
 
@@ -91,16 +86,17 @@
     {% endif %}
 </div>
 
-<div class="container my-5">
+<div class="container my-5 flex-grow-1">
     <h2 class="fw-bold mb-4 text-dark">Sản phẩm nổi bật</h2>
+    
     <div class="d-flex gap-2 mb-4 overflow-auto pb-2">
-    <a href="{% url 'home' %}" class="btn {% if not current_cat %}btn-primary{% else %}btn-outline-primary{% endif %} rounded-pill px-4">Tất cả</a>
-    {% for cat in categories %}
-        <a href="{% url 'home' %}?category={{ cat.id }}" 
-           class="btn {% if current_cat == cat.id|stringformat:"s" %}btn-primary{% else %}btn-outline-primary{% endif %} rounded-pill px-4">
-           {{ cat.name }}
-        </a>
-    {% endfor %}
+        <a href="{% url 'home' %}" class="btn {% if not current_cat %}btn-primary{% else %}btn-outline-primary{% endif %} rounded-pill px-4">Tất cả</a>
+        {% for cat in categories %}
+            <a href="{% url 'home' %}?category={{ cat.id }}" 
+               class="btn {% if current_cat == cat.id|stringformat:"s" %}btn-primary{% else %}btn-outline-primary{% endif %} rounded-pill px-4">
+               {{ cat.name }}
+            </a>
+        {% endfor %}
     </div>
     
     <div class="row row-cols-1 row-cols-md-3 row-cols-lg-4 g-4">
@@ -123,6 +119,7 @@
                     </h5>
                     
                     <p class="product-price mb-3">{{ product.price }} VNĐ</p>
+                    
                     <div class="mb-3 text-secondary" style="font-size: 0.9rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;" title="Xem chi tiết để đọc đầy đủ">
                         {% if ui_mode == 'advanced' %}
                             <strong>Thông số:</strong> {{ product.specs_json }}
@@ -130,6 +127,7 @@
                             {{ product.basic_desc }}
                         {% endif %}
                     </div>
+                    
                     <form action="{% url 'add_to_cart' product.id %}" method="post" class="mt-auto">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-primary w-100 btn-pill fw-bold">
@@ -145,9 +143,44 @@
     </div>
 </div>
 
+<footer class="bg-white text-secondary pt-5 pb-4 mt-auto border-top shadow-sm">
+    <div class="container text-center text-md-start">
+        <div class="row text-center text-md-start">
+            <div class="col-md-4 col-lg-4 col-xl-4 mx-auto mt-3">
+                <h5 class="text-primary fw-bold mb-4">TechStore AI</h5>
+                <p class="lh-lg">
+                    Hệ thống thương mại điện tử thông minh tích hợp Machine Learning. 
+                    Tự động phân tích hành vi người dùng để đề xuất sản phẩm và cá nhân hóa trải nghiệm mua sắm.
+                </p>
+            </div>
+            <div class="col-md-2 col-lg-2 col-xl-2 mx-auto mt-3">
+                <h5 class="text-dark fw-bold mb-4">Khám phá</h5>
+                <p><a href="{% url 'home' %}" class="text-secondary text-decoration-none hover-primary">Trang chủ</a></p>
+                <p><a href="{% url 'cart_detail' %}" class="text-secondary text-decoration-none hover-primary">Giỏ hàng</a></p>
+                <p><a href="#" class="text-secondary text-decoration-none hover-primary">Khuyến mãi</a></p>
+                <p><a href="#" class="text-secondary text-decoration-none hover-primary">Hỗ trợ</a></p>
+            </div>
+            <div class="col-md-4 col-lg-3 col-xl-3 mx-auto mt-3">
+                <h5 class="text-dark fw-bold mb-4">Liên hệ</h5>
+                <p>📍 Khu Công Nghệ Cao, TP.HCM</p>
+                <p>📧 support@techstore.ai</p>
+                <p>📞 +84 123 456 789</p>
+                <p>🕒 Giờ làm việc: 8:00 - 17:00</p>
+            </div>
+        </div>
+        <hr class="my-4 opacity-50">
+        <div class="row align-items-center">
+            <div class="col-md-12 text-center">
+                <p class="mb-0 fs-6">
+                    © 2026 Bản quyền thuộc về <strong class="text-primary">TechStore AI</strong>. Phát triển với Django & Bootstrap 5.
+                </p>
+            </div>
+        </div>
+    </div>
+</footer>
+
 <script>
     document.addEventListener("DOMContentLoaded", function() {
-        // 1. Script ẩn thông báo sau 1 giây
         setTimeout(function() {
             let alertElements = document.querySelectorAll('.alert');
             alertElements.forEach(function(alertNode) {
@@ -156,12 +189,10 @@
             });
         }, 1000); 
 
-        // 2. SCRIPT XỬ LÝ CÔNG TẮC GIAO DIỆN MỚI THÊM
         const uiSwitch = document.getElementById('uiToggleSwitch');
         if(uiSwitch) {
             uiSwitch.addEventListener('change', function() {
                 const mode = this.checked ? 'advanced' : 'basic';
-                
                 fetch('/api/update-ui/', {
                     method: 'POST',
                     headers: {
@@ -173,7 +204,7 @@
                 .then(response => response.json())
                 .then(data => {
                     if(data.status === 'success') {
-                        window.location.reload(); // Tải lại trang để áp dụng
+                        window.location.reload(); 
                     }
                 });
             });
