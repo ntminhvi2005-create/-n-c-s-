@@ -17,8 +17,10 @@ class Product(models.Model):
     name = models.CharField(max_length=255)
     price = models.DecimalField(max_digits=10, decimal_places=2)
     image = models.ImageField(upload_to='products/', null=True, blank=True)
+    image_url = models.URLField(max_length=500, null=True, blank=True)
     basic_desc = models.TextField(help_text="Mô tả dân dã cho người Low-tech")
     specs_json = models.JSONField(help_text="Lưu thông số kỹ thuật (RAM, CPU...) dạng JSON", null=True, blank=True)
+    category = models.ForeignKey('Category', on_delete=models.SET_NULL, null=True, blank=True)
 
     def __str__(self):
         return self.name
