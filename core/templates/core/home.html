@@ -87,6 +87,54 @@
 </div>
 
 <div class="container my-5 flex-grow-1">
+    {% if user.is_authenticated and recommended_products %}
+    <div class="mb-5 p-4 rounded-4" style="background: linear-gradient(135deg, #e0f7fa 0%, #e8eaf6 100%); border: 1px solid #c5cae9;">
+        <div class="d-flex align-items-center mb-3">
+            <h3 class="fw-bold text-primary mb-0 me-2">✨ Gợi ý riêng cho {{ user.username }}</h3>
+            <span class="badge bg-primary rounded-pill">Powered by AI</span>
+        </div>
+        <p class="text-secondary mb-4">Dựa trên thuật toán Collaborative Filtering phân tích sở thích của bạn.</p>
+        
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4">
+            {% for product in recommended_products %}
+            <div class="col">
+                <div class="card product-item-card shadow-sm p-3 border-primary border-opacity-25" style="border-width: 2px;">
+                    <div class="product-img-container">
+                        {% if product.image_url %}
+                            <img src="{{ product.image_url }}" alt="{{ product.name }}">
+                        {% elif product.image %}
+                            <img src="{{ product.image.url }}" alt="{{ product.name }}">
+                        {% else %}
+                            <img src="https://via.placeholder.com/200x200?text=No+Image" alt="No image">
+                        {% endif %}
+                    </div>
+                    <div class="card-body p-2 d-flex flex-column mt-auto">
+                        <h5 class="card-title fw-semibold text-truncate mb-2">
+                            <a href="{% url 'product_detail' product.id %}" class="text-dark text-decoration-none">
+                                {{ product.name }}
+                            </a>
+                        </h5>
+                        <p class="product-price mb-3">{{ product.price }} VNĐ</p>
+                        
+                        <div class="mb-3 text-secondary" style="font-size: 0.9rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
+                            {% if ui_mode == 'advanced' %}
+                                <strong>Thông số:</strong> {{ product.specs_json }}
+                            {% else %}
+                                {{ product.basic_desc }}
+                            {% endif %}
+                        </div>
+                        
+                        <form action="{% url 'add_to_cart' product.id %}" method="post" class="mt-auto">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-primary w-100 btn-pill fw-bold">Thêm vào giỏ</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
     <h2 class="fw-bold mb-4 text-dark">Sản phẩm nổi bật</h2>
     
     <div class="d-flex gap-2 mb-4 overflow-auto pb-2">

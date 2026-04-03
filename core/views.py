@@ -9,6 +9,7 @@ from .models import Product, UserInteraction
 from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models import Q
 from .models import Product, UserInteraction, Category, Order, OrderItem
+from .recommender import train_and_get_recommendations
 def home(request):
     products = Product.objects.all()
     categories = Category.objects.all()
@@ -28,13 +29,26 @@ def home(request):
         ui_mode = request.user.ui_preference
     else:
         ui_mode = request.session.get('ui_preference', 'basic')
+    # 3. KÍCH HOẠT TRÍ TUỆ NHÂN TẠO (AI RECOMMENDER)
+    recommended_products = []
+    if request.user.is_authenticated:
+        # Lấy top 4 ID sản phẩm gợi ý từ AI
+        rec_ids = train_and_get_recommendations(request.user.id, top_n=4)
         
+        # Lấy sản phẩm thực tế từ Database theo đúng thứ tự AI gợi ý
+        for p_id in rec_ids:
+            try:
+                recommended_products.append(Product.objects.get(id=p_id))
+            except Product.DoesNotExist:
+                pass   
+            
     return render(request, 'core/home.html', {
         'products': products, 
         'categories': categories,
         'current_cat': cat_id,
         'search_query': query,
-        'ui_mode': ui_mode  # <-- TRUYỀN BIẾN NÀY RA HTML
+        'ui_mode': ui_mode,
+        'recommended_products': recommended_products  # <-- TRUYỀN AI RA NGOÀI HTML
     })
 # Tạm tắt bảo mật CSRF cho API này để em dễ test qua JavaScript trong giai đoạn phát triển
 @csrf_exempt
