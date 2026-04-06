@@ -10,6 +10,9 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models import Q
 from .models import Product, UserInteraction, Category, Order, OrderItem
 from .recommender import train_and_get_recommendations
+from django.contrib.admin.views.decorators import staff_member_required
+from .recommender import evaluate_model_rmse
+from django.contrib.auth import get_user_model
 def home(request):
     products = Product.objects.all()
     categories = Category.objects.all()
@@ -241,3 +244,21 @@ def profile(request):
     # Lấy các đơn hàng của user đang đăng nhập, sắp xếp mới nhất lên đầu
     orders = Order.objects.filter(user=request.user).order_by('-created_at')
     return render(request, 'core/profile.html', {'orders': orders})
+@staff_member_required  # Bảo mật: Chỉ Admin (Superuser) mới được truy cập
+def ai_dashboard(request):
+    User = get_user_model()
+    
+    # Kích hoạt AI để tính toán sai số RMSE
+    rmse_score = evaluate_model_rmse()
+    
+    # Thống kê quy mô Database để show lên cho hoành tráng
+    total_users = User.objects.count()
+    total_products = Product.objects.count()
+    total_interactions = UserInteraction.objects.count()
+    
+    return render(request, 'core/dashboard.html', {
+        'rmse_score': rmse_score,
+        'total_users': total_users,
+        'total_products': total_products,
+        'total_interactions': total_interactions
+    })

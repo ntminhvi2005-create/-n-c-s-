@@ -46,3 +46,26 @@ def train_and_get_recommendations(user_id, top_n=4):
     recommended_product_ids = [p[0] for p in predictions[:top_n]]
     
     return recommended_product_ids
+from surprise.model_selection import cross_validate
+
+def evaluate_model_rmse():
+    """
+    Hàm này chạy 5 vòng lặp kiểm tra chéo (5-fold cross-validation) 
+    để tính toán chỉ số sai số RMSE của mô hình.
+    """
+    interactions = UserInteraction.objects.all().values('user_id', 'product_id', 'weight')
+    df = pd.DataFrame(interactions)
+    
+    if df.empty:
+        return "Chưa có dữ liệu để đánh giá"
+
+    reader = Reader(rating_scale=(1, 5))
+    data = Dataset.load_from_df(df[['user_id', 'product_id', 'weight']], reader)
+    
+    algo = SVD()
+    # Tính toán RMSE với 5 tập dữ liệu con (cv=5)
+    results = cross_validate(algo, data, measures=['RMSE', 'MAE'], cv=5, verbose=False)
+    
+    # Lấy điểm trung bình của 5 vòng lặp
+    mean_rmse = results['test_rmse'].mean()
+    return round(mean_rmse, 4)
