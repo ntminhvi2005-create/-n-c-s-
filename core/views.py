@@ -13,6 +13,8 @@ from .recommender import train_and_get_recommendations
 from django.contrib.admin.views.decorators import staff_member_required
 from .recommender import evaluate_model_rmse
 from django.contrib.auth import get_user_model
+from django.core.paginator import Paginator
+
 def home(request):
     products = Product.objects.all()
     categories = Category.objects.all()
@@ -26,12 +28,21 @@ def home(request):
     if cat_id:
         products = products.filter(category_id=cat_id)
 
+    # ==========================================
+    # CẮT TRANG (PAGINATION) - 12 SẢN PHẨM/TRANG
+    # ==========================================
+    paginator = Paginator(products, 12) 
+    page_number = request.GET.get('page')
+    products_page = paginator.get_page(page_number)
+    # ==========================================
+
     # 2. XÁC ĐỊNH CHÍNH XÁC CHẾ ĐỘ GIAO DIỆN
     # Nếu đã đăng nhập -> Lấy từ Database của User. Nếu chưa -> Lấy từ Session
     if request.user.is_authenticated:
         ui_mode = request.user.ui_preference
     else:
         ui_mode = request.session.get('ui_preference', 'basic')
+
     # 3. KÍCH HOẠT TRÍ TUỆ NHÂN TẠO (AI RECOMMENDER)
     recommended_products = []
     if request.user.is_authenticated:
@@ -46,13 +57,14 @@ def home(request):
                 pass   
             
     return render(request, 'core/home.html', {
-        'products': products, 
+        'products': products_page,  # <-- Đã đổi thành biến products_page (bản đã cắt trang)
         'categories': categories,
         'current_cat': cat_id,
         'search_query': query,
         'ui_mode': ui_mode,
         'recommended_products': recommended_products  # <-- TRUYỀN AI RA NGOÀI HTML
     })
+
 # Tạm tắt bảo mật CSRF cho API này để em dễ test qua JavaScript trong giai đoạn phát triển
 @csrf_exempt
 def track_interaction(request):
@@ -84,6 +96,7 @@ def track_interaction(request):
         except Exception as e:
             return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
     return JsonResponse({'status': 'invalid request'}, status=400)
+
 def cart_detail(request):
     cart = request.session.get('cart', {})
     cart_items = []
@@ -103,6 +116,7 @@ def cart_detail(request):
             pass
             
     return render(request, 'core/cart.html', {'cart_items': cart_items, 'total_price': total_price})
+
 @csrf_exempt
 def update_ui_preference(request):
     if request.method == 'POST':
@@ -137,6 +151,7 @@ def register(request):
         form = CustomUserCreationForm()
         
     return render(request, 'registration/register.html', {'form': form})
+
 @login_required(login_url='/accounts/login/')
 def checkout(request):
     cart = request.session.get('cart', {})
@@ -172,17 +187,18 @@ def checkout(request):
     
     messages.success(request, '🎉 Đặt hàng thành công! Xem lại trong Lịch sử đơn hàng.')
     return redirect('profile')
+
 def product_detail(request, product_id):
-    # Lấy sản phẩm từ Database dựa vào ID trên thanh URL
+    # 1. Lấy sản phẩm hiện tại
     product = get_object_or_404(Product, id=product_id)
     
-    # Xác định giao diện (Advanced hay Basic)
+    # 2. Xác định giao diện (Advanced hay Basic)
     if request.user.is_authenticated:
         ui_mode = request.user.ui_preference
     else:
         ui_mode = request.session.get('ui_preference', 'basic')
         
-    # Ghi nhận hành vi "Xem sản phẩm" cho AI
+    # 3. Ghi nhận hành vi "Xem sản phẩm" cho AI
     if request.user.is_authenticated:
         UserInteraction.objects.create(
             user=request.user,
@@ -190,12 +206,30 @@ def product_detail(request, product_id):
             action_type='view',
             weight=1
         )
+    
+    # 4. KÍCH HOẠT AI CROSS-SELLING (BÁN CHÉO)
+    recommended_products = []
+    if request.user.is_authenticated:
+        # Lấy dư ra 5 sản phẩm để phòng hờ trùng với sản phẩm đang xem
+        rec_ids = train_and_get_recommendations(request.user.id, top_n=5)
         
-    # TRUYỀN RA NGOÀI HTML: Phải có chữ 'product': product ở đây thì HTML mới lấy được ID
+        for p_id in rec_ids:
+            # Loại bỏ sản phẩm khách ĐANG XEM ra khỏi danh sách gợi ý
+            if p_id != product.id: 
+                try:
+                    recommended_products.append(Product.objects.get(id=p_id))
+                except Product.DoesNotExist:
+                    pass
+                    
+        # Chốt lại lấy đúng 4 sản phẩm để hiển thị cho đẹp giao diện
+        recommended_products = recommended_products[:4]
+        
     return render(request, 'core/product_detail.html', {
         'product': product,
-        'ui_mode': ui_mode
+        'ui_mode': ui_mode,
+        'recommended_products': recommended_products # Truyền AI ra ngoài HTML
     })
+
 def add_to_cart(request, product_id):
     if request.method == 'POST':
         product = get_object_or_404(Product, id=product_id)
@@ -221,6 +255,7 @@ def add_to_cart(request, product_id):
         messages.success(request, f'Đã thêm "{product.name}" vào giỏ hàng thành công!')
             
     return redirect('home')
+
 def remove_from_cart(request, product_id):
     if request.method == 'POST':
         # Lấy giỏ hàng hiện tại từ Session
@@ -239,11 +274,13 @@ def remove_from_cart(request, product_id):
             
     # Xóa xong thì load lại trang Giỏ hàng
     return redirect('cart_detail')
+
 @login_required(login_url='/accounts/login/')
 def profile(request):
     # Lấy các đơn hàng của user đang đăng nhập, sắp xếp mới nhất lên đầu
     orders = Order.objects.filter(user=request.user).order_by('-created_at')
     return render(request, 'core/profile.html', {'orders': orders})
+
 @staff_member_required  # Bảo mật: Chỉ Admin (Superuser) mới được truy cập
 def ai_dashboard(request):
     User = get_user_model()
