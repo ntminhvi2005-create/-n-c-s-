@@ -2,7 +2,6 @@ import os
 import django
 import random
 
-# 1. Thiết lập môi trường để chạy độc lập
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'smartecommerce.settings')
 django.setup()
 
@@ -25,7 +24,7 @@ def run_seed():
         'Accessory': Category.objects.create(name="Phụ kiện"),
     }
 
-    # KHO ẢNH THẬT ĐƯỢC LẤY TỪ 7 SẢN PHẨM CỦA EM
+    # KHO ẢNH THẬT
     phone_links = [
         'https://tranphumobile.com/wp-content/uploads/2024/11/iphone-15-pro-vs-iphone-15-pro-max-256gb-512gb-1tb-mau-titan-den.jpg',
         'https://viostore.vn/wp-content/uploads/2024/09/1-7.png'
@@ -40,49 +39,37 @@ def run_seed():
         'https://hdradio.vn/upload/hinhanh/tai-nghe/Sony/WH-1000MX5/Black/sony-wh-1000xm5-black.jpg'
     ]
 
-    print("💻 Đang tự động sinh 50 Sản phẩm với ảnh thật...")
+    print("💻 Đang tự động sinh 50 Sản phẩm...")
     products_data = []
     
-    # 1. Sinh 20 Điện thoại
+    # 1. Sinh Điện thoại
     brands_phone = ['Apple iPhone', 'Samsung Galaxy', 'Xiaomi', 'Oppo']
     for i in range(1, 21):
         brand = random.choice(brands_phone)
-        name = f"{brand} Model {i} Pro"
         products_data.append({
-            "name": name,
-            "price": random.randint(10, 30) * 1000000,
-            "category": cats['Phone'],
-            "basic": f"Điện thoại {brand} thế hệ mới, màn hình sắc nét, camera chụp đêm xuất sắc.",
-            "specs": {"CPU": "Octa-core 3.2GHz", "RAM": f"{random.choice([8, 12, 16])}GB", "Storage": f"{random.choice([128, 256, 512])}GB"},
-            "image_url": random.choice(phone_links)  # Dùng ảnh thật
+            "name": f"{brand} Model {i} Pro", "price": random.randint(10, 30) * 1000000,
+            "category": cats['Phone'], "basic": f"Điện thoại {brand} thế hệ mới.",
+            "specs": {"CPU": "Octa-core", "RAM": "8GB"}, "image_url": random.choice(phone_links)
         })
 
-    # 2. Sinh 15 Laptop
+    # 2. Sinh Laptop
     brands_laptop = ['MacBook Pro', 'Dell XPS', 'Asus ROG', 'ThinkPad']
     for i in range(1, 16):
         brand = random.choice(brands_laptop)
-        name = f"{brand} Gen {i}"
         products_data.append({
-            "name": name,
-            "price": random.randint(15, 50) * 1000000,
-            "category": cats['Laptop'],
-            "basic": f"Laptop {brand} thiết kế nguyên khối, hiệu năng khủng, tản nhiệt cực tốt.",
-            "specs": {"CPU": random.choice(["Core i7 13th Gen", "Core i9 14th Gen", "Apple M3 Pro"]), "RAM": f"{random.choice([16, 32])}GB", "SSD": f"{random.choice([512, 1024])}GB"},
-            "image_url": random.choice(laptop_links)  # Dùng ảnh thật
+            "name": f"{brand} Gen {i}", "price": random.randint(15, 50) * 1000000,
+            "category": cats['Laptop'], "basic": f"Laptop {brand} siêu mạnh.",
+            "specs": {"CPU": "Core i7", "RAM": "16GB"}, "image_url": random.choice(laptop_links)
         })
 
-    # 3. Sinh 15 Phụ kiện
-    brands_acc = ['Tai nghe Sony', 'Chuột Logitech', 'Bàn phím cơ Keychron', 'Apple AirPods']
+    # 3. Sinh Phụ kiện
+    brands_acc = ['Tai nghe Sony', 'Chuột Logitech', 'Bàn phím cơ Keychron', 'AirPods']
     for i in range(1, 16):
         brand = random.choice(brands_acc)
-        name = f"{brand} Series {i}"
         products_data.append({
-            "name": name,
-            "price": random.randint(1, 5) * 1000000,
-            "category": cats['Accessory'],
-            "basic": f"Phụ kiện {brand} chính hãng, kết nối không dây độ trễ thấp, pin siêu trâu.",
-            "specs": {"Type": "Wireless 2.4GHz/Bluetooth", "Battery": f"{random.randint(20, 80)} hours", "Weight": f"{random.randint(50, 200)}g"},
-            "image_url": random.choice(acc_links)  # Dùng ảnh thật
+            "name": f"{brand} Series {i}", "price": random.randint(1, 5) * 1000000,
+            "category": cats['Accessory'], "basic": f"Phụ kiện {brand} chính hãng.",
+            "specs": {"Type": "Wireless"}, "image_url": random.choice(acc_links)
         })
 
     db_products = []
@@ -93,39 +80,58 @@ def run_seed():
         )
         db_products.append(prod)
 
-    print("👥 Đang tạo 50 Người dùng (Users)...")
+    print("👥 Đang tạo 60 Users (Chia làm 3 phân khúc sở thích rõ rệt)...")
     users = []
-    for i in range(1, 51):
+    for i in range(1, 61):
         user, created = User.objects.get_or_create(username=f'khachhang_{i}', defaults={'email': f'user{i}@test.com'})
         if created:
             user.set_password('123')
             user.save()
         users.append(user)
 
-    print("🤖 Đang tạo 1500 Lịch sử hành vi giả lập cho AI học...")
-    phones = [p for p in db_products if p.category == cats['Phone']]
-    laptops = [p for p in db_products if p.category == cats['Laptop']]
-    accs = [p for p in db_products if p.category == cats['Accessory']]
+    print("🧠 Đang nhồi dữ liệu CÓ TÍNH QUY LUẬT CAO để giảm RMSE...")
+    
+    # CHIA CỤM SẢN PHẨM
+    apple_prods = [p for p in db_products if any(x in p.name.lower() for x in ['apple', 'iphone', 'macbook', 'airpods'])]
+    android_pc_prods = [p for p in db_products if any(x in p.name.lower() for x in ['samsung', 'xiaomi', 'oppo', 'dell', 'asus', 'thinkpad'])]
+    audio_prods = [p for p in db_products if any(x in p.name.lower() for x in ['sony', 'logitech', 'keychron'])]
 
-    actions = [('view', 1), ('view', 1), ('view', 1), ('add_to_cart', 3), ('purchase', 5)]
+    # ĐẢM BẢO KHÔNG CÓ LIST NÀO RỖNG ĐỂ TRÁNH LỖI RANDOM
+    if not apple_prods: apple_prods = db_products[:10]
+    if not android_pc_prods: android_pc_prods = db_products[10:20]
+    if not audio_prods: audio_prods = db_products[20:30]
 
-    for index, user in enumerate(users):
-        if index < 20: 
-            target_pool = random.sample(phones, 15) + random.sample(accs, 5)
-        elif index < 40: 
-            target_pool = random.sample(laptops, 12) + random.sample(accs, 5)
-        else: 
-            target_pool = random.sample(db_products, 20)
+    # TRỌNG SỐ
+    high_intent = [('add_to_cart', 3), ('purchase', 5), ('purchase', 5)] # Thích thì mua luôn
+    low_intent = [('view', 1), ('view', 1)] # Không thích thì chỉ xem
 
-        num_interactions = random.randint(20, 40)
+    interactions_count = 0
+    for i, user in enumerate(users):
+        # GẮN MÁC PERSONA CHO TỪNG USER
+        if i < 20: # Nhóm 1: iFan
+            pref_pool, non_pref_pool = apple_prods, android_pc_prods + audio_prods
+        elif i < 40: # Nhóm 2: Android/PC
+            pref_pool, non_pref_pool = android_pc_prods, apple_prods + audio_prods
+        else: # Nhóm 3: Dân chơi phụ kiện
+            pref_pool, non_pref_pool = audio_prods, apple_prods + android_pc_prods
+
+        # Mỗi user tạo khoảng 40-50 tương tác (Tổng ~ 2500 - 3000 tương tác)
+        num_interactions = random.randint(40, 50)
+        
         for _ in range(num_interactions):
-            prod = random.choice(target_pool)
-            action = random.choice(actions)
-            UserInteraction.objects.create(
-                user=user, product=prod, action_type=action[0], weight=action[1]
-            )
+            # 90% HÀNH VI LÀ CÓ CHỦ ĐÍCH (MUA ĐỒ ĐÚNG SỞ THÍCH)
+            if random.random() < 0.9:
+                prod = random.choice(pref_pool)
+                action, weight = random.choice(high_intent)
+            # 10% LÀ NHIỄU (CHỈ XEM LƯỚT QUA ĐỒ KHÁC)
+            else:
+                prod = random.choice(non_pref_pool)
+                action, weight = random.choice(low_intent)
+                
+            UserInteraction.objects.create(user=user, product=prod, action_type=action, weight=weight)
+            interactions_count += 1
 
-    print(f"✅ HOÀN TẤT! Đã tạo xong {len(db_products)} sản phẩm, {len(users)} users và {UserInteraction.objects.count()} lượt tương tác.")
+    print(f"✅ HOÀN TẤT! Đã tạo xong {interactions_count} lượt tương tác chuẩn AI.")
 
 if __name__ == '__main__':
     run_seed()

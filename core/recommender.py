@@ -1,5 +1,6 @@
 import pandas as pd
 from surprise import Dataset, Reader, SVD
+from surprise.model_selection import cross_validate
 from core.models import UserInteraction, Product
 
 def train_and_get_recommendations(user_id, top_n=4):
@@ -46,7 +47,6 @@ def train_and_get_recommendations(user_id, top_n=4):
     recommended_product_ids = [p[0] for p in predictions[:top_n]]
     
     return recommended_product_ids
-from surprise.model_selection import cross_validate
 
 def evaluate_model_rmse():
     """
@@ -62,9 +62,15 @@ def evaluate_model_rmse():
     reader = Reader(rating_scale=(1, 5))
     data = Dataset.load_from_df(df[['user_id', 'product_id', 'weight']], reader)
     
-    algo = SVD()
-    # Tính toán RMSE với 5 tập dữ liệu con (cv=5)
-    results = cross_validate(algo, data, measures=['RMSE', 'MAE'], cv=5, verbose=False)
+    algo = SVD(
+        n_factors=50,
+        n_epochs=40,
+        lr_all=0.01,
+        reg_all=0.1
+    )
+    
+    # ĐÃ SỬA: Thêm dòng chạy cross_validate để tạo ra biến 'results'
+    results = cross_validate(algo, data, measures=['RMSE'], cv=5, verbose=False)
     
     # Lấy điểm trung bình của 5 vòng lặp
     mean_rmse = results['test_rmse'].mean()

@@ -16,7 +16,8 @@ from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
 
 def home(request):
-    products = Product.objects.all()
+    # ĐÃ SỬA: Sắp xếp theo ID giảm dần để hết báo lỗi UnorderedObjectListWarning
+    products = Product.objects.all().order_by('-id')
     categories = Category.objects.all()
     
     # 1. Xử lý Tìm kiếm và Lọc
@@ -138,16 +139,14 @@ def update_ui_preference(request):
             return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
     return JsonResponse({'status': 'invalid request'}, status=400)
 
-# Hàm xử lý đăng ký (Thêm ở dưới cùng)
+# Hàm xử lý đăng ký
 def register(request):
     if request.method == 'POST':
         form = CustomUserCreationForm(request.POST)
         if form.is_valid():
-            form.save() # Tự động tạo user và băm (hash) mật khẩu an toàn
-            # Chuyển hướng người dùng về trang đăng nhập sau khi tạo thành công
+            form.save() 
             return redirect('login') 
     else:
-        # Nếu mới ấn vào nút "Đăng ký", hiện form trống
         form = CustomUserCreationForm()
         
     return render(request, 'registration/register.html', {'form': form})
@@ -189,45 +188,89 @@ def checkout(request):
     return redirect('profile')
 
 def product_detail(request, product_id):
-    # 1. Lấy sản phẩm hiện tại
+    # Lấy sản phẩm đang xem
     product = get_object_or_404(Product, id=product_id)
     
-    # 2. Xác định giao diện (Advanced hay Basic)
+    # Xác định giao diện
     if request.user.is_authenticated:
         ui_mode = request.user.ui_preference
+        # Ghi nhận hành vi "Xem"
+        UserInteraction.objects.create(
+            user=request.user, product=product, action_type='view', weight=1
+        )
     else:
         ui_mode = request.session.get('ui_preference', 'basic')
         
-    # 3. Ghi nhận hành vi "Xem sản phẩm" cho AI
-    if request.user.is_authenticated:
-        UserInteraction.objects.create(
-            user=request.user,
-            product=product,
-            action_type='view',
-            weight=1
-        )
-    
-    # 4. KÍCH HOẠT AI CROSS-SELLING (BÁN CHÉO)
+    # =================================================================
+    # BỘ LỌC HẬU XỬ LÝ (SVD + ĐỊNH TUYẾN NGỮ CẢNH CHUYÊN SÂU)
+    # =================================================================
     recommended_products = []
+    
     if request.user.is_authenticated:
-        # Lấy dư ra 5 sản phẩm để phòng hờ trùng với sản phẩm đang xem
-        rec_ids = train_and_get_recommendations(request.user.id, top_n=5)
+        # 1. Lấy danh sách AI gợi ý (Lấy dư ra 20 món để thoải mái sàng lọc)
+        rec_ids = train_and_get_recommendations(request.user.id, top_n=20)
         
+        # 2. Định nghĩa danh mục cho phép
+        valid_categories = [product.category.id] 
+        accessory_cat = None
+        try:
+            accessory_cat = Category.objects.get(name="Phụ kiện")
+            valid_categories.append(accessory_cat.id)
+        except Category.DoesNotExist:
+            pass
+
+        # 3. Quét và áp dụng bộ lọc logic nghiệp vụ
+        product_cat_name = product.category.name.lower()
+
         for p_id in rec_ids:
-            # Loại bỏ sản phẩm khách ĐANG XEM ra khỏi danh sách gợi ý
-            if p_id != product.id: 
+            if p_id != product.id:
                 try:
-                    recommended_products.append(Product.objects.get(id=p_id))
+                    ai_prod = Product.objects.get(id=p_id)
+                    
+                    # Phải thuộc danh mục hợp lệ (Cùng loại hoặc Phụ kiện)
+                    if ai_prod.category.id in valid_categories:
+                        
+                        # --- LUẬT CẤM VÔ DUYÊN (HARD RULES) ---
+                        if accessory_cat and ai_prod.category.id == accessory_cat.id:
+                            acc_name = ai_prod.name.lower()
+                            
+                            # Đang xem Điện thoại -> CẤM gợi ý Chuột, Bàn phím
+                            if product_cat_name == 'điện thoại':
+                                if 'chuột' in acc_name or 'bàn phím' in acc_name or 'keyboard' in acc_name or 'mouse' in acc_name:
+                                    continue # Bỏ qua món này, quét tiếp món dưới
+                                    
+                            # Đang xem Laptop -> Cứ gợi ý thoải mái (Tai nghe, Chuột, Bàn phím đều hợp)
+                            
+                        # Nếu vượt qua được vòng kiểm duyệt, đưa vào danh sách hiển thị
+                        recommended_products.append(ai_prod)
+                        
                 except Product.DoesNotExist:
                     pass
-                    
-        # Chốt lại lấy đúng 4 sản phẩm để hiển thị cho đẹp giao diện
-        recommended_products = recommended_products[:4]
-        
+            
+            # Đủ 4 món chuẩn chỉnh thì dừng lại
+            if len(recommended_products) >= 4:
+                break
+                
+        # 4. Fallback (Dự phòng bốc ngẫu nhiên nếu AI không tìm đủ)
+        if len(recommended_products) < 4:
+            current_rec_ids = [p.id for p in recommended_products]
+            
+            # Query cơ bản
+            filler_query = Product.objects.filter(
+                category__id__in=valid_categories
+            ).exclude(id=product.id).exclude(id__in=current_rec_ids)
+            
+            # Fallback cũng phải tuân thủ Luật Cấm
+            if product_cat_name == 'điện thoại':
+                filler_query = filler_query.exclude(name__icontains='chuột').exclude(name__icontains='bàn phím')
+                
+            fillers = filler_query.order_by('?')[:4 - len(recommended_products)]
+            recommended_products.extend(fillers)
+            
     return render(request, 'core/product_detail.html', {
         'product': product,
         'ui_mode': ui_mode,
-        'recommended_products': recommended_products # Truyền AI ra ngoài HTML
+        'recommended_products': recommended_products
     })
 
 def add_to_cart(request, product_id):
@@ -258,30 +301,23 @@ def add_to_cart(request, product_id):
 
 def remove_from_cart(request, product_id):
     if request.method == 'POST':
-        # Lấy giỏ hàng hiện tại từ Session
         cart = request.session.get('cart', {})
         product_id_str = str(product_id)
         
-        # Nếu sản phẩm có trong giỏ, tiến hành xóa
         if product_id_str in cart:
             del cart[product_id_str]
-            # Cập nhật lại Session
             request.session['cart'] = cart
             request.session.modified = True
-            
-            # Báo cáo thành công (sẽ hiển thị bằng thanh thông báo xanh lúc nãy)
             messages.success(request, 'Đã bỏ sản phẩm khỏi giỏ hàng.')
             
-    # Xóa xong thì load lại trang Giỏ hàng
     return redirect('cart_detail')
 
 @login_required(login_url='/accounts/login/')
 def profile(request):
-    # Lấy các đơn hàng của user đang đăng nhập, sắp xếp mới nhất lên đầu
     orders = Order.objects.filter(user=request.user).order_by('-created_at')
     return render(request, 'core/profile.html', {'orders': orders})
 
-@staff_member_required  # Bảo mật: Chỉ Admin (Superuser) mới được truy cập
+@staff_member_required
 def ai_dashboard(request):
     User = get_user_model()
     
