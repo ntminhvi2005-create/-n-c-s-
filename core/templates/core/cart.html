@@ -2,108 +2,199 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <title>Giỏ hàng - TechStore AI</title>
+    <title>Giỏ hàng của bạn - TechStore AI</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
     <style>
         body { background-color: #f0f2f5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         .navbar-custom { background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
-        .cart-main-card { border: none; border-radius: 1rem; background: #fff; box-shadow: 0 0.5rem 1.5rem rgba(0,0,0,0.03); }
-        .summary-card { border: none; border-radius: 1rem; background: #fff; box-shadow: 0 1rem 3rem rgba(13, 110, 253, 0.08); }
-        .table-custom thead { background-color: #f8f9fa; border-radius: 0.5rem; }
+        .navbar-brand { font-weight: 800; color: #0d6efd !important; font-size: 1.5rem; }
+        .cart-card { border: none; border-radius: 1.5rem; background: #fff; box-shadow: 0 1rem 3rem rgba(0,0,0,0.05); overflow: hidden; }
         .btn-pill { border-radius: 50rem; padding-left: 1.5rem; padding-right: 1.5rem; }
+        .item-img { max-width: 80px; max-height: 80px; object-fit: contain; }
+        .hover-primary { transition: color 0.2s ease-in-out; }
+        .hover-primary:hover { color: #0d6efd !important; }
     </style>
 </head>
-<body>
+<body class="d-flex flex-column min-vh-100">
 
-<nav class="navbar navbar-expand-lg navbar-light navbar-custom sticky-top py-3 mb-5">
-    <div class="container">
-        <a class="navbar-brand fw-bold text-primary" href="{% url 'home' %}">TechStore AI</a>
-        <a class="nav-link fw-semibold" href="{% url 'home' %}">⬅ Tiếp tục mua sắm</a>
+<nav class="navbar navbar-expand-lg navbar-light navbar-custom sticky-top py-3">
+    <div class="container-fluid px-4 px-lg-5 d-flex align-items-center justify-content-between">
+        <a class="navbar-brand fw-bold text-primary mb-0" href="{% url 'home' %}">TechStore AI</a>
+        
+        <form class="d-flex mx-4 flex-grow-1" style="max-width: 800px;" method="GET" action="{% url 'home' %}">
+            <input class="form-control rounded-pill bg-light border-0 px-4 me-2" type="search" name="q" value="" placeholder="Bạn muốn tìm gì?">
+            <button type="submit" class="btn btn-primary rounded-pill fw-bold px-4">Tìm</button>
+        </form>
+
+        <div class="d-flex align-items-center gap-3 text-nowrap">
+            <a class="nav-link fw-bold d-flex align-items-center text-primary" href="{% url 'cart_detail' %}">
+                <span class="fs-5 me-1">🛒</span> Giỏ hàng
+            </a>
+
+            {% if user.is_authenticated %}
+                {% if user.is_superuser or user.is_staff %}
+                    <a class="nav-link fw-semibold text-danger d-flex align-items-center" href="/admin/"><span class="fs-5 me-1">⚙️</span> Admin</a>
+                    <a class="nav-link fw-semibold text-warning d-flex align-items-center" href="{% url 'ai_dashboard' %}"><span class="fs-5 me-1">📊</span> Dashboard AI</a>
+                {% endif %}
+
+                <a class="nav-link fw-semibold text-secondary d-flex align-items-center" href="{% url 'profile' %}">
+                    <span class="fs-5 me-1">📦</span> Đơn hàng
+                </a>
+
+                <span class="text-dark fw-bold d-inline-block text-truncate align-middle" style="max-width: 150px;" title="{{ user.username }}">
+                    Chào, {{ user.username }}
+                </span>
+                <form method="post" action="{% url 'account_logout' %}" class="d-inline m-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-pill fw-bold btn-sm">Đăng xuất</button>
+                </form>
+            {% else %}
+                <a class="btn btn-outline-primary btn-pill fw-bold" href="{% url 'account_login' %}">Đăng nhập</a>
+                <a class="btn btn-primary btn-pill fw-bold" href="{% url 'account_signup' %}">Đăng ký</a>
+            {% endif %}
+        </div>
     </div>
 </nav>
 
-<div class="container mb-5">
-    <h2 class="fw-bold mb-4 text-dark">Giỏ hàng của bạn</h2>
+<div class="container mt-4">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm" role="alert">
+                <strong>Thông báo:</strong> {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+</div>
+
+<div class="container my-5 flex-grow-1">
+    <h2 class="fw-bold mb-4 text-dark">🛒 Giỏ hàng của bạn</h2>
     
-    {% if cart_items %}
     <div class="row g-4">
-        
         <div class="col-lg-8">
-            <div class="card cart-main-card p-4">
-                <div class="table-responsive">
-                    <table class="table table-custom table-borderless align-middle mb-0">
-                        <thead class="text-muted small text-uppercase">
-                            <tr>
-                                <th scope="col" class="py-3 ps-3">Sản phẩm</th>
-                                <th scope="col" class="py-3 text-center">Số lượng</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for item in cart_items %}
-                            <tr class="border-bottom">
-                                <td class="py-4 ps-3">
-                                    <div class="d-flex align-items-center">
-                                        <div class="bg-light rounded p-2 me-3 d-flex align-items-center justify-content-center" style="width: 70px; height: 70px;">
-                                            <span class="text-muted small">Ảnh</span>
+            <div class="card cart-card p-4">
+                {% if cart_items %}
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead class="table-light text-secondary">
+                                <tr>
+                                    <th scope="col" class="ps-3 py-3 border-0 rounded-start">Sản phẩm</th>
+                                    <th scope="col" class="py-3 border-0">Đơn giá</th>
+                                    <th scope="col" class="text-center py-3 border-0">Số lượng</th>
+                                    <th scope="col" class="text-end pe-3 py-3 border-0">Tạm tính</th>
+                                    <th scope="col" class="border-0 rounded-end"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in cart_items %}
+                                <tr>
+                                    <td class="ps-3 py-4">
+                                        <div class="d-flex align-items-center">
+                                            <div class="bg-white border rounded-3 p-2 me-3 shadow-sm d-flex align-items-center justify-content-center" style="width: 90px; height: 90px;">
+                                                {% if item.product.image_url %}
+                                                    <img src="{{ item.product.image_url }}" alt="{{ item.product.name }}" class="item-img">
+                                                {% elif item.product.image %}
+                                                    <img src="{{ item.product.image.url }}" alt="{{ item.product.name }}" class="item-img">
+                                                {% else %}
+                                                    <img src="https://via.placeholder.com/80x80?text=No+Image" alt="No image" class="item-img">
+                                                {% endif %}
+                                            </div>
+                                            <a href="{% url 'product_detail' item.product.id %}" class="text-dark fw-bold fs-6 text-decoration-none hover-primary" style="max-width: 250px;">
+                                                {{ item.product.name }}
+                                            </a>
                                         </div>
-                                        <div>
-                                            <h5 class="fw-semibold mb-1 text-dark">{{ item.product.name }}</h5>
-                                            <p class="text-danger fw-bold mb-0">{{ item.product.price }} VNĐ</p>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="py-4 text-center">
-                                    <div class="mb-2">
-                                        <span class="badge bg-light text-dark border fs-6 px-3 py-2 rounded-pill">{{ item.quantity }}</span>
-                                    </div>
-    
-                                    <form action="{% url 'remove_from_cart' item.product.id %}" method="post" class="d-inline">
-                                        {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3 shadow-sm">Xóa bỏ</button>
-                                    </form>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
+                                    </td>
+                                    <td class="fw-medium text-secondary">{{ item.product.price }} đ</td>
+                                    <td class="text-center fw-bold fs-5 text-dark">{{ item.quantity }}</td>
+                                    <td class="text-end fw-bold text-danger fs-5 pe-3">{{ item.total }} đ</td>
+                                    <td class="text-center">
+                                        <form action="{% url 'remove_from_cart' item.product.id %}" method="post">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-outline-danger btn-pill fw-bold">Xóa</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-5">
+                        <div class="mb-4">
+                            <span style="font-size: 5rem;">🛒</span>
+                        </div>
+                        <h4 class="text-muted fw-bold mb-4">Giỏ hàng của bạn đang trống</h4>
+                        <p class="text-secondary mb-4">Hãy lướt xem các sản phẩm gợi ý từ AI dành riêng cho bạn nhé!</p>
+                        <a href="{% url 'home' %}" class="btn btn-primary btn-lg btn-pill fw-bold px-5 shadow">Tiếp tục mua sắm</a>
+                    </div>
+                {% endif %}
             </div>
         </div>
         
         <div class="col-lg-4">
-            <div class="card summary-card p-4 sticky-top" style="top: 100px;">
-                <h4 class="fw-bold mb-4">Tóm tắt đơn hàng</h4>
+            <div class="card cart-card p-4 sticky-top" style="top: 100px;">
+                <h5 class="fw-bold text-dark mb-4">Tóm tắt đơn hàng</h5>
                 
-                <div class="d-flex justify-content-between mb-3 text-secondary">
-                    <span>Tổng phụ</span>
-                    <span class="fw-semibold">Đang tính toán...</span>
+                <div class="d-flex justify-content-between mb-3 fs-6">
+                    <span class="text-secondary">Tổng tiền hàng</span>
+                    <span class="fw-bold text-dark">{{ total_price }} đ</span>
                 </div>
-                <div class="d-flex justify-content-between mb-3 text-secondary">
-                    <span>Phí vận chuyển</span>
-                    <span class="text-success fw-semibold">Miễn phí</span>
-                </div>
-                
-                <hr class="my-4 opacity-50">
-                
-                <div class="d-flex justify-content-between mb-4">
-                    <span class="fs-5 fw-bold">Tổng cộng</span>
-                    <span class="fs-4 fw-bold text-danger">Chờ chốt đơn</span>
+                <div class="d-flex justify-content-between mb-3 fs-6">
+                    <span class="text-secondary">Phí vận chuyển</span>
+                    <span class="fw-bold text-success">Miễn phí</span>
                 </div>
                 
-                <a href="{% url 'checkout' %}" class="btn btn-primary btn-lg btn-pill w-100 py-3 fs-5 fw-bold shadow-sm">
-                    Tiến hành Thanh toán
-                </a>
+                <hr class="opacity-25 my-4">
+                
+                <div class="d-flex justify-content-between mb-4 align-items-center">
+                    <span class="fw-bold fs-5 text-dark">Tổng cộng</span>
+                    <span class="fw-bold fs-3 text-danger">{{ total_price }} đ</span>
+                </div>
+                
+                {% if cart_items %}
+                    <form action="{% url 'checkout' %}" method="post">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-primary btn-lg w-100 btn-pill fw-bold shadow py-3">
+                            Tiến hành thanh toán
+                        </button>
+                    </form>
+                    <div class="text-center mt-3">
+                        <small class="text-muted">Bằng việc thanh toán, AI sẽ tự động học hỏi sở thích mua sắm của bạn.</small>
+                    </div>
+                {% else %}
+                    <button class="btn btn-secondary btn-lg w-100 btn-pill fw-bold py-3" disabled>
+                        Tiến hành thanh toán
+                    </button>
+                {% endif %}
             </div>
         </div>
     </div>
-    
-    {% else %}
-    <div class="text-center cart-main-card py-5 shadow-sm">
-        <h4 class="text-muted mb-4">Giỏ hàng của bạn đang trống.</h4>
-        <a href="{% url 'home' %}" class="btn btn-primary btn-pill btn-lg fw-bold">Mua sắm ngay</a>
-    </div>
-    {% endif %}
 </div>
 
+<footer class="bg-white text-secondary pt-5 pb-4 mt-auto border-top shadow-sm">
+    <div class="container text-center text-md-start">
+        <div class="row align-items-center">
+            <div class="col-md-12 text-center">
+                <p class="mb-0 fs-6">
+                    © 2026 Bản quyền thuộc về <strong class="text-primary">TechStore AI</strong>. Phát triển với Django & Bootstrap 5.
+                </p>
+            </div>
+        </div>
+    </div>
+</footer>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        setTimeout(function() {
+            let alertElements = document.querySelectorAll('.alert');
+            alertElements.forEach(function(alertNode) {
+                let alert = bootstrap.Alert.getOrCreateInstance(alertNode);
+                alert.close();
+            });
+        }, 3000); 
+    });
+</script>
 </body>
 </html>

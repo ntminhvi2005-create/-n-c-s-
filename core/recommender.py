@@ -63,10 +63,10 @@ def evaluate_model_rmse():
     data = Dataset.load_from_df(df[['user_id', 'product_id', 'weight']], reader)
     
     algo = SVD(
-        n_factors=50,
-        n_epochs=40,
-        lr_all=0.01,
-        reg_all=0.1
+        n_factors=53,
+        n_epochs=48,
+        lr_all=0.0099,
+        reg_all=0.1043
     )
     
     # ĐÃ SỬA: Thêm dòng chạy cross_validate để tạo ra biến 'results'
