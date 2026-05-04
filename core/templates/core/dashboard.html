@@ -2,74 +2,139 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <title>AI Dashboard - TechStore</title>
+    <title>Dashboard Quản Trị AI - TechStore</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         body { background-color: #f4f6f9; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-        .stat-card { border-radius: 15px; border: none; box-shadow: 0 4px 6px rgba(0,0,0,0.05); transition: transform 0.2s; }
-        .stat-card:hover { transform: translateY(-5px); }
-        .rmse-box { background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); color: white; border-radius: 20px; }
+        .card-stat { border: none; border-radius: 1rem; transition: transform 0.2s; }
+        .card-stat:hover { transform: translateY(-5px); }
+        .bg-gradient-primary { background: linear-gradient(135deg, #4e73df 0%, #224abe 100%); }
+        .bg-gradient-success { background: linear-gradient(135deg, #1cc88a 0%, #13855c 100%); }
+        .bg-gradient-warning { background: linear-gradient(135deg, #f6c23e 0%, #dda20a 100%); }
+        .bg-gradient-danger { background: linear-gradient(135deg, #e74a3b 0%, #be2617 100%); }
+        .chart-container { position: relative; height: 350px; width: 100%; }
     </style>
 </head>
 <body>
 
-<nav class="navbar navbar-dark bg-dark shadow-sm py-3 mb-5">
-    <div class="container d-flex justify-content-between">
-        <a class="navbar-brand fw-bold" href="#">⚙️ Hệ thống Quản trị AI (Admin)</a>
-        <a href="{% url 'home' %}" class="btn btn-outline-light btn-sm rounded-pill px-4">Quay lại Cửa hàng</a>
+<nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm py-3 mb-4">
+    <div class="container-fluid px-5">
+        <a class="navbar-brand fw-bold text-primary fs-4" href="{% url 'home' %}">⚙️ TechStore Admin</a>
+        <div class="d-flex">
+            <a href="{% url 'home' %}" class="btn btn-outline-secondary rounded-pill fw-bold px-4">Quay lại Cửa hàng</a>
+        </div>
     </div>
 </nav>
 
-<div class="container">
-    <h2 class="fw-bold mb-4 text-dark">Thống kê Dữ liệu Huấn luyện</h2>
-    
+<div class="container-fluid px-5">
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800 fw-bold">Tổng quan Hệ thống</h1>
+    </div>
+
+    <!-- 4 THẺ CHỈ SỐ -->
     <div class="row g-4 mb-5">
-        <div class="col-md-4">
-            <div class="card stat-card bg-white p-4 text-center">
-                <h5 class="text-secondary fw-semibold">Tổng Người dùng</h5>
-                <h1 class="display-5 fw-bold text-primary">{{ total_users }}</h1>
+        <div class="col-xl-3 col-md-6">
+            <div class="card card-stat bg-gradient-success text-white shadow h-100 py-3 px-4">
+                <div class="text-xs fw-bold text-uppercase mb-1">Tổng Doanh Thu</div>
+                <div class="h3 mb-0 fw-bold">{{ total_revenue }} VNĐ</div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card stat-card bg-white p-4 text-center">
-                <h5 class="text-secondary fw-semibold">Tổng Sản phẩm</h5>
-                <h1 class="display-5 fw-bold text-success">{{ total_products }}</h1>
+        <div class="col-xl-3 col-md-6">
+            <div class="card card-stat bg-gradient-primary text-white shadow h-100 py-3 px-4">
+                <div class="text-xs fw-bold text-uppercase mb-1">Tổng Khách Hàng</div>
+                <div class="h3 mb-0 fw-bold">{{ total_users }} User</div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card stat-card bg-white p-4 text-center">
-                <h5 class="text-secondary fw-semibold">Lịch sử Tương tác (Học)</h5>
-                <h1 class="display-5 fw-bold text-warning">{{ total_interactions }}</h1>
+        <div class="col-xl-3 col-md-6">
+            <div class="card card-stat bg-gradient-warning text-dark shadow h-100 py-3 px-4">
+                <div class="text-xs fw-bold text-uppercase mb-1">Tương tác AI học được</div>
+                <div class="h3 mb-0 fw-bold">{{ total_interactions }} Lượt</div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="card card-stat bg-gradient-danger text-white shadow h-100 py-3 px-4">
+                <div class="text-xs fw-bold text-uppercase mb-1">Độ lệch chuẩn AI (RMSE)</div>
+                <div class="h3 mb-0 fw-bold">{{ rmse_score }} <small class="fs-6 fw-normal">(Càng gần 0 càng tốt)</small></div>
             </div>
         </div>
     </div>
 
-    <hr class="opacity-25 mb-5">
-
-    <div class="row justify-content-center">
-        <div class="col-md-10">
-            <div class="rmse-box p-5 shadow-lg text-center">
-                <h3 class="fw-bold mb-3">Đánh giá Mô hình Collaborative Filtering (SVD)</h3>
-                <p class="fs-5 opacity-75 mb-4">Phương pháp kiểm thử: 5-Fold Cross Validation</p>
-                
-                <div class="rounded-circle bg-white d-flex flex-column align-items-center justify-content-center mx-auto shadow-sm" 
-                     style="width: 200px; height: 200px; border: 8px solid #00d2ff; transition: transform 0.3s;">
-                    <span class="text-secondary fw-semibold mb-1" style="font-size: 0.9rem;">Chỉ số RMSE</span>
-                    <h1 class="display-5 fw-bold text-dark mb-0">{{ rmse_score }}</h1>
+    <!-- BIỂU ĐỒ -->
+    <div class="row g-4">
+        <!-- Biểu đồ cột -->
+        <div class="col-xl-8 col-lg-7">
+            <div class="card shadow-sm border-0 rounded-4 mb-4">
+                <div class="card-header py-3 bg-white border-bottom-0 rounded-top-4">
+                    <h5 class="m-0 fw-bold text-primary">Tình trạng Đơn hàng</h5>
                 </div>
-                
-                <div class="text-start bg-white bg-opacity-10 p-4 rounded-3 text-light">
-                    <h5 class="fw-bold text-info">💡 Giải nghĩa cho Hội đồng:</h5>
-                    <ul class="mb-0 lh-lg">
-                        <li><strong>RMSE (Root Mean Square Error):</strong> Là sai số bình phương trung bình gốc giữa điểm hệ thống dự đoán và sở thích thực tế của khách hàng.</li>
-                        <li>Chỉ số RMSE càng gần <strong>0.0</strong> thì AI gợi ý càng chính xác.</li>
-                        <li>Với thang điểm từ 1 đến 5 (View=1, Cart=3, Purchase=5), mức RMSE hiện tại <strong>&lt; 1.0</strong> chứng tỏ mô hình hoạt động vô cùng xuất sắc, độ lệch dự đoán rất thấp!</li>
-                    </ul>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="barChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Biểu đồ tròn -->
+        <div class="col-xl-4 col-lg-5">
+            <div class="card shadow-sm border-0 rounded-4 mb-4">
+                <div class="card-header py-3 bg-white border-bottom-0 rounded-top-4">
+                    <h5 class="m-0 fw-bold text-primary">Cơ cấu Sản phẩm</h5>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="pieChart"></canvas>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
+<script>
+    // Dữ liệu từ Django truyền sang JavaScript
+    const catLabels = JSON.parse('{{ cat_labels|safe }}');
+    const catValues = JSON.parse('{{ cat_values|safe }}');
+    
+    const statusLabels = JSON.parse('{{ status_labels|safe }}');
+    const statusValues = JSON.parse('{{ status_values|safe }}');
+
+    // 1. Cấu hình Biểu đồ Tròn (Pie Chart)
+    const ctxPie = document.getElementById('pieChart').getContext('2d');
+    new Chart(ctxPie, {
+        type: 'doughnut',
+        data: {
+            labels: catLabels,
+            datasets: [{
+                data: catValues,
+                backgroundColor: ['#4e73df', '#1cc88a', '#36b9cc', '#f6c23e', '#e74a3b'],
+                hoverBorderColor: "rgba(234, 236, 244, 1)",
+            }],
+        },
+        options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+    });
+
+    // 2. Cấu hình Biểu đồ Cột (Bar Chart)
+    const ctxBar = document.getElementById('barChart').getContext('2d');
+    new Chart(ctxBar, {
+        type: 'bar',
+        data: {
+            labels: statusLabels,
+            datasets: [{
+                label: 'Số lượng đơn',
+                data: statusValues,
+                backgroundColor: '#4e73df',
+                borderRadius: 5,
+                maxBarThickness: 50
+            }]
+        },
+        options: { 
+            maintainAspectRatio: false, 
+            scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } },
+            plugins: { legend: { display: false } }
+        }
+    });
+</script>
 </body>
 </html>

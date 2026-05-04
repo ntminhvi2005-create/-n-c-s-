@@ -50,16 +50,36 @@ class Category(models.Model):
     def __str__(self):
         return self.name
 
-# 5. Bảng Đơn hàng
+# 5. Bảng Sổ địa chỉ giao hàng (MỚI)
+class ShippingAddress(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    full_name = models.CharField(max_length=100)
+    phone_number = models.CharField(max_length=15)
+    address = models.TextField()
+    is_default = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"{self.full_name} - {self.phone_number}"
+
+# 6. Bảng Đơn hàng (ĐÃ CẬP NHẬT TRẠNG THÁI VÀ ĐỊA CHỈ)
 class Order(models.Model):
+    STATUS_CHOICES = (
+        ('pending', 'Chờ xác nhận'),
+        ('processing', 'Đang đóng gói'),
+        ('shipped', 'Đang giao hàng'),
+        ('delivered', 'Đã giao thành công'),
+        ('canceled', 'Đã hủy'),
+    )
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     created_at = models.DateTimeField(auto_now_add=True)
-    # ĐÃ SỬA: Nâng giới hạn lên 15 chữ số
     total_price = models.DecimalField(max_digits=15, decimal_places=2, default=0)
+    
+    # 2 Trường mới được thêm vào
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    shipping_address = models.ForeignKey(ShippingAddress, on_delete=models.SET_NULL, null=True, blank=True)
 
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='items')
     product = models.ForeignKey(Product, on_delete=models.CASCADE)
     quantity = models.IntegerField(default=1)
-    # ĐÃ SỬA: Nâng giới hạn lên 15 chữ số
     price = models.DecimalField(max_digits=15, decimal_places=2)

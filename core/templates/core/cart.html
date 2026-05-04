@@ -154,19 +154,13 @@
                 </div>
                 
                 {% if cart_items %}
-                    <form action="{% url 'checkout' %}" method="post">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-primary btn-lg w-100 btn-pill fw-bold shadow py-3">
-                            Tiến hành thanh toán
-                        </button>
-                    </form>
+                    <!-- ĐÃ SỬA: Thay Form POST bằng thẻ Link GET để chuyển sang trang nhập Địa chỉ -->
+                    <a href="{% url 'checkout' %}" class="btn btn-primary btn-lg w-100 btn-pill fw-bold shadow py-3 d-block text-center text-decoration-none">
+                        Tiến hành thanh toán
+                    </a>
                     <div class="text-center mt-3">
                         <small class="text-muted">Bằng việc thanh toán, AI sẽ tự động học hỏi sở thích mua sắm của bạn.</small>
                     </div>
-                {% else %}
-                    <button class="btn btn-secondary btn-lg w-100 btn-pill fw-bold py-3" disabled>
-                        Tiến hành thanh toán
-                    </button>
                 {% endif %}
             </div>
         </div>

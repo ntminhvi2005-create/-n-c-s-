@@ -1,20 +1,21 @@
-from .models import Product
-from django.contrib import messages
-from .forms import CustomUserCreationForm
-from django.contrib.auth.decorators import login_required
 import json
 import ast
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from .models import Product, UserInteraction
-from django.shortcuts import render, redirect, get_object_or_404
-from django.db.models import Q
-from .models import Product, UserInteraction, Category, Order, OrderItem
-from .recommender import train_and_get_recommendations
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.contrib.admin.views.decorators import staff_member_required
-from .recommender import evaluate_model_rmse
 from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
+from django.db.models import Q, Count, Sum
+from django.http import JsonResponse
+from django.shortcuts import render, redirect, get_object_or_404
+from django.views.decorators.csrf import csrf_exempt
+
+from .forms import CustomUserCreationForm
+from .recommender import train_and_get_recommendations, evaluate_model_rmse
+
+# ĐÃ SỬA: Gom gọn import và thêm ShippingAddress
+from .models import Product, UserInteraction, Category, Order, OrderItem, ShippingAddress
+
 
 def home(request):
     products = Product.objects.all()
@@ -125,29 +126,72 @@ def register(request):
         form = CustomUserCreationForm()
     return render(request, 'registration/register.html', {'form': form})
 
+# ==============================================================
+# ĐÃ SỬA: Hàm checkout mới xử lý Địa chỉ và Trạng thái đơn hàng
+# ==============================================================
 @login_required(login_url='/accounts/login/')
 def checkout(request):
     cart = request.session.get('cart', {})
     if not cart:
-        return redirect('home')
+        messages.warning(request, "Giỏ hàng của bạn đang trống.")
+        return redirect('cart_detail')
 
-    order = Order.objects.create(user=request.user, total_price=0)
-    total = 0
-    for product_id_str, quantity in cart.items():
+    default_address = ShippingAddress.objects.filter(user=request.user, is_default=True).first()
+
+    if request.method == 'POST':
+        full_name = request.POST.get('full_name')
+        phone_number = request.POST.get('phone_number')
+        address_text = request.POST.get('address')
+        save_address = request.POST.get('save_address')
+
+        if save_address == 'on' or not default_address:
+            shipping_address, created = ShippingAddress.objects.update_or_create(
+                user=request.user, is_default=True,
+                defaults={'full_name': full_name, 'phone_number': phone_number, 'address': address_text}
+            )
+        else:
+            shipping_address = ShippingAddress.objects.create(
+                user=request.user, full_name=full_name, phone_number=phone_number, address=address_text, is_default=False
+            )
+
+        total_price = sum(Product.objects.get(id=p_id).price * qty for p_id, qty in cart.items() if Product.objects.filter(id=p_id).exists())
+        
+        order = Order.objects.create(
+            user=request.user,
+            total_price=total_price,
+            shipping_address=shipping_address,
+            status='pending'
+        )
+
+        for product_id_str, quantity in cart.items():
+            try:
+                product = Product.objects.get(id=int(product_id_str))
+                UserInteraction.objects.create(user=request.user, product=product, action_type='purchase', weight=5)
+                OrderItem.objects.create(order=order, product=product, quantity=quantity, price=product.price)
+            except Product.DoesNotExist:
+                continue
+
+        request.session['cart'] = {}
+        request.session.modified = True
+        messages.success(request, '🎉 Đặt hàng thành công! Đơn hàng của bạn đang được xử lý.')
+        return redirect('profile')
+
+    cart_items = []
+    total_price = 0
+    for p_id, quantity in cart.items():
         try:
-            product = Product.objects.get(id=int(product_id_str))
-            UserInteraction.objects.create(user=request.user, product=product, action_type='purchase', weight=5)
-            OrderItem.objects.create(order=order, product=product, quantity=quantity, price=product.price)
-            total += product.price * quantity
+            product = Product.objects.get(id=p_id)
+            total = product.price * quantity
+            total_price += total
+            cart_items.append({'product': product, 'quantity': quantity, 'total': total})
         except Product.DoesNotExist:
             continue
-
-    order.total_price = total
-    order.save()
-    request.session['cart'] = {}
-    request.session.modified = True
-    messages.success(request, '🎉 Đặt hàng thành công! Xem lại trong Lịch sử đơn hàng.')
-    return redirect('profile')
+            
+    return render(request, 'core/checkout.html', {
+        'cart_items': cart_items,
+        'total_price': total_price,
+        'default_address': default_address
+    })
 
 def product_detail(request, product_id):
     product = get_object_or_404(Product, id=product_id)
@@ -158,9 +202,6 @@ def product_detail(request, product_id):
     else:
         ui_mode = request.session.get('ui_preference', 'basic')
         
-    # =================================================================
-    # ĐÃ SỬA: Xử lý thông minh mọi định dạng của Database (Dict hoặc String)
-    # =================================================================
     specs_data = product.specs_json
     if isinstance(specs_data, dict):
         specs_dict = specs_data
@@ -261,13 +302,29 @@ def profile(request):
 def ai_dashboard(request):
     User = get_user_model()
     rmse_score = evaluate_model_rmse()
+    
     total_users = User.objects.count()
     total_products = Product.objects.count()
     total_interactions = UserInteraction.objects.count()
+    total_revenue = Order.objects.aggregate(Sum('total_price'))['total_price__sum'] or 0
+    
+    category_data = Category.objects.annotate(num_products=Count('product')).values('name', 'num_products')
+    cat_labels = [c['name'] for c in category_data]
+    cat_values = [c['num_products'] for c in category_data]
+    
+    order_status_data = Order.objects.values('status').annotate(count=Count('id'))
+    status_map = dict(Order.STATUS_CHOICES)
+    status_labels = [status_map.get(o['status'], o['status']) for o in order_status_data]
+    status_values = [o['count'] for o in order_status_data]
     
     return render(request, 'core/dashboard.html', {
         'rmse_score': rmse_score,
         'total_users': total_users,
         'total_products': total_products,
-        'total_interactions': total_interactions
+        'total_interactions': total_interactions,
+        'total_revenue': total_revenue,
+        'cat_labels': json.dumps(cat_labels),
+        'cat_values': json.dumps(cat_values),
+        'status_labels': json.dumps(status_labels),
+        'status_values': json.dumps(status_values),
     })
