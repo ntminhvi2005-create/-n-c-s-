@@ -39,13 +39,26 @@ def home(request):
         ui_mode = request.session.get('ui_preference', 'basic')
 
     recommended_products = []
+    
     if request.user.is_authenticated:
+        # Nếu đã đăng nhập -> Dùng Collaborative Filtering để gợi ý cá nhân hóa
         rec_ids = train_and_get_recommendations(request.user.id, top_n=8)
         for p_id in rec_ids:
             try:
                 recommended_products.append(Product.objects.get(id=p_id))
             except Product.DoesNotExist:
                 pass   
+    else:
+        # Khách vãng lai -> Gợi ý top 8 Sản phẩm đang thịnh hành nhất (nhiều tương tác nhất)
+        trending_products = Product.objects.annotate(
+            interaction_count=Count('userinteraction')
+        ).order_by('-interaction_count')[:8]
+        
+        # Nếu DB mới tinh chưa có tương tác nào, lấy ngẫu nhiên 8 sản phẩm
+        if not trending_products or trending_products[0].interaction_count == 0:
+            trending_products = Product.objects.all().order_by('?')[:8]
+            
+        recommended_products = list(trending_products)
             
     return render(request, 'core/home.html', {
         'products': products_page,
@@ -129,53 +142,71 @@ def register(request):
 # ==============================================================
 # ĐÃ SỬA: Hàm checkout mới xử lý Địa chỉ và Trạng thái đơn hàng
 # ==============================================================
-@login_required(login_url='/accounts/login/')
 def checkout(request):
     cart = request.session.get('cart', {})
     if not cart:
         messages.warning(request, "Giỏ hàng của bạn đang trống.")
         return redirect('cart_detail')
 
-    default_address = ShippingAddress.objects.filter(user=request.user, is_default=True).first()
+    # Chỉ lấy địa chỉ mặc định nếu khách ĐÃ đăng nhập
+    default_address = None
+    if request.user.is_authenticated:
+        default_address = ShippingAddress.objects.filter(user=request.user, is_default=True).first()
 
     if request.method == 'POST':
         full_name = request.POST.get('full_name')
         phone_number = request.POST.get('phone_number')
         address_text = request.POST.get('address')
         save_address = request.POST.get('save_address')
+        payment_method = request.POST.get('payment_method', 'cod')
 
-        if save_address == 'on' or not default_address:
+        # Xác định user là ai (Khách vãng lai thì user_obj = None)
+        user_obj = request.user if request.user.is_authenticated else None
+
+        # Xử lý lưu địa chỉ
+        if request.user.is_authenticated and (save_address == 'on' or not default_address):
             shipping_address, created = ShippingAddress.objects.update_or_create(
-                user=request.user, is_default=True,
+                user=user_obj, is_default=True,
                 defaults={'full_name': full_name, 'phone_number': phone_number, 'address': address_text}
             )
         else:
             shipping_address = ShippingAddress.objects.create(
-                user=request.user, full_name=full_name, phone_number=phone_number, address=address_text, is_default=False
+                user=user_obj, full_name=full_name, phone_number=phone_number, address=address_text, is_default=False
             )
 
+        # Tạo Đơn hàng
         total_price = sum(Product.objects.get(id=p_id).price * qty for p_id, qty in cart.items() if Product.objects.filter(id=p_id).exists())
-        
         order = Order.objects.create(
-            user=request.user,
+            user=user_obj,
             total_price=total_price,
             shipping_address=shipping_address,
-            status='pending'
+            status='pending',
+            payment_method=payment_method 
         )
 
         for product_id_str, quantity in cart.items():
             try:
                 product = Product.objects.get(id=int(product_id_str))
-                UserInteraction.objects.create(user=request.user, product=product, action_type='purchase', weight=5)
+                # Chỉ lưu dữ liệu AI nếu có đăng nhập
+                if request.user.is_authenticated:
+                    UserInteraction.objects.create(user=user_obj, product=product, action_type='purchase', weight=5)
                 OrderItem.objects.create(order=order, product=product, quantity=quantity, price=product.price)
             except Product.DoesNotExist:
                 continue
 
+        # Xóa giỏ hàng
         request.session['cart'] = {}
         request.session.modified = True
-        messages.success(request, '🎉 Đặt hàng thành công! Đơn hàng của bạn đang được xử lý.')
-        return redirect('profile')
+        
+        # Chuyển hướng: Có tài khoản thì về Profile, Khách vãng lai thì về Home
+        if request.user.is_authenticated:
+            messages.success(request, '🎉 Đặt hàng thành công! Đơn hàng của bạn đang được xử lý.')
+            return redirect('profile')
+        else:
+            messages.success(request, '🎉 Đặt hàng thành công! Cảm ơn bạn đã mua sắm tại TechStore AI.')
+            return redirect('home')
 
+    # GET Request: Hiển thị form
     cart_items = []
     total_price = 0
     for p_id, quantity in cart.items():

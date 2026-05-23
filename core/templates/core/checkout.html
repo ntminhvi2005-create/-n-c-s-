@@ -24,7 +24,6 @@
     <form method="post" action="{% url 'checkout' %}">
         {% csrf_token %}
         <div class="row g-4">
-            <!-- CỘT FORM ĐIỀN ĐỊA CHỈ -->
             <div class="col-lg-7">
                 <div class="card checkout-card p-4 p-md-5">
                     <h5 class="fw-bold mb-4">📍 Thông tin Giao hàng</h5>
@@ -53,12 +52,11 @@
                 </div>
             </div>
 
-            <!-- CỘT TÓM TẮT ĐƠN HÀNG -->
             <div class="col-lg-5">
                 <div class="card checkout-card p-4 sticky-top" style="top: 20px;">
                     <h5 class="fw-bold mb-4">Tóm tắt Đơn hàng</h5>
                     
-                    <div class="mb-4" style="max-height: 300px; overflow-y: auto;">
+                    <div class="mb-4" style="max-height: 250px; overflow-y: auto;">
                         {% for item in cart_items %}
                         <div class="d-flex justify-content-between align-items-center mb-3 pb-3 border-bottom">
                             <div class="pe-3">
@@ -81,12 +79,47 @@
                     
                     <hr class="opacity-25 my-4">
                     
+                    <h6 class="fw-bold mb-3 text-dark">Phương thức thanh toán</h6>
+                    
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="radio" name="payment_method" id="payCOD" value="cod" checked onchange="togglePaymentInfo()">
+                        <label class="form-check-label text-dark" for="payCOD">
+                            💵 Thanh toán khi nhận hàng (COD)
+                        </label>
+                    </div>
+                    
+                    <div class="form-check mb-4">
+                        <input class="form-check-input" type="radio" name="payment_method" id="payTransfer" value="transfer" onchange="togglePaymentInfo()">
+                        <label class="form-check-label text-dark" for="payTransfer">
+                            💳 Chuyển khoản qua Mã QR
+                        </label>
+                    </div>
+
+                    <div id="transferInfo" class="bg-light p-3 rounded-4 mb-4 border d-none" style="border-left: 4px solid #0d6efd !important;">
+                        <div class="row align-items-center">
+                            <div class="col-sm-7 mb-3 mb-sm-0">
+                                <p class="mb-2 fw-bold text-primary">Thông tin chuyển khoản</p>
+                                <ul class="list-unstyled mb-2 small text-dark">
+                                    <li class="mb-1">Ngân hàng: <strong>Vietcombank (VCB)</strong></li>
+                                    <li class="mb-1">Số TK: <strong class="fs-6 text-danger">0123456789</strong></li>
+                                    <li>Chủ TK: <strong>NGUYEN THIEN MINH VI</strong></li>
+                                </ul>
+                                <div class="text-muted fst-italic mt-2" style="font-size: 0.75rem;">
+                                    * Quét mã QR để tự động điền số tiền và nội dung chuyển khoản.
+                                </div>
+                            </div>
+                            <div class="col-sm-5 text-center">
+                                <img src="https://img.vietqr.io/image/vcb-0123456789-compact2.png?amount={{ total_price|floatformat:'0' }}&addInfo=Thanh toan don hang {{ user.username }}&accountName=NGUYEN THIEN MINH VI" 
+                                     alt="Mã QR Thanh Toán" class="img-fluid rounded-3 border shadow-sm bg-white p-1" style="max-width: 130px;">
+                            </div>
+                        </div>
+                    </div>
                     <div class="d-flex justify-content-between mb-4 align-items-center">
                         <span class="fw-bold fs-5 text-dark">Tổng cộng</span>
                         <span class="fw-bold fs-3 text-danger">{{ total_price }} đ</span>
                     </div>
                     
-                    <button type="submit" class="btn btn-primary btn-lg w-100 btn-pill fw-bold shadow py-3">
+                    <button type="submit" id="submitBtn" class="btn btn-primary btn-lg w-100 btn-pill fw-bold shadow py-3">
                         Xác nhận Đặt hàng (COD)
                     </button>
                 </div>
@@ -94,6 +127,26 @@
         </div>
     </form>
 </div>
+
+<script>
+    function togglePaymentInfo() {
+        var transferInfo = document.getElementById('transferInfo');
+        var payTransfer = document.getElementById('payTransfer');
+        var submitBtn = document.getElementById('submitBtn');
+
+        if (payTransfer.checked) {
+            // Hiện bảng chuyển khoản có mã QR
+            transferInfo.classList.remove('d-none');
+            submitBtn.innerText = 'Đã quét QR & Xác nhận Đặt hàng';
+            submitBtn.classList.replace('btn-primary', 'btn-success');
+        } else {
+            // Ẩn bảng chuyển khoản, trả về COD
+            transferInfo.classList.add('d-none');
+            submitBtn.innerText = 'Xác nhận Đặt hàng (COD)';
+            submitBtn.classList.replace('btn-success', 'btn-primary');
+        }
+    }
+</script>
 
 </body>
 </html>
