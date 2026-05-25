@@ -18,7 +18,7 @@ from .models import Product, UserInteraction, Category, Order, OrderItem, Shippi
 
 
 def home(request):
-    products = Product.objects.all()
+    products = Product.objects.all().order_by('-id')
     categories = Category.objects.all()
     
     query = request.GET.get('q')
